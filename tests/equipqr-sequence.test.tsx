@@ -37,3 +37,22 @@ test("cycles through scan, state, assets, checklist/export and every third natio
   unmount();
   expect(vi.getTimerCount()).toBe(0);
 });
+
+test("manual pause preserves the remaining asset hold and slide", () => {
+  vi.useFakeTimers();
+  const { rerender, container } = render(<HeroAnimation phases={phases} />);
+  const phase = () => container.querySelector(".eq-sequence")?.getAttribute("data-phase");
+  fireEvent.click(screen.getByText("scan"));
+  fireEvent.click(screen.getByText("morph"));
+  act(() => vi.advanceTimersByTime(300));
+  rerender(<HeroAnimation phases={phases} paused />);
+  act(() => vi.advanceTimersByTime(5000));
+  expect(phase()).toBe("dots");
+  rerender(<HeroAnimation phases={phases} />);
+  act(() => vi.advanceTimersByTime(499));
+  expect(phase()).toBe("dots");
+  act(() => vi.advanceTimersByTime(1));
+  expect(phase()).toBe("phase5-slide");
+  act(() => vi.advanceTimersByTime(680));
+  expect(screen.getByText("export")).toBeTruthy();
+});

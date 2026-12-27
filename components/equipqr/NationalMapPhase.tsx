@@ -1,6 +1,6 @@
-import { useRef, useMemo, useState, useEffect } from "react";
+import { useRef, useMemo, useState } from "react";
 
-import { gsap, useGSAP } from "./gsap";
+import { usePhaseTimeline } from "./gsap";
 import { STATES_RELATIVE, ALL_STATE_CODES } from "./stateVectors";
 import { seededRng, strToSeed } from "./dotPositions";
 import { FEATURE_CARD_SETS } from "./featureCardsData";
@@ -20,21 +20,9 @@ interface NationalMapPhaseProps {
 const SVG_WIDTH = 1000;
 const SVG_HEIGHT = 589;
 const NATIONAL_DOT_COUNT = 30;
-const INTRO_HOLD_MS = 600;
-const FEATURE_DISPLAY_MS = 4500;
+// Show each of the three feature cards separately so the copy fits on phones.
+const FEATURE_SECONDS = 4.5;
 
-/**
- * Every-3rd-cycle national map view.
- *
- * Sub-phases:
- *   intro   — line expands to full US map, borders fade in, dots scatter
- *   feature — a single feature card slides in below the map (map stays full size)
- *   then fires onComplete to let the orchestrator fade out and restart
- *
- * The US map renders in the top portion of the stage; the feature card sits
- * in the room below it (no map resize). This gives enough time to read one
- * sentence per cycle instead of trying to digest two cards at once.
- */
 export default function NationalMapPhase({
   cycleSeed,
   nationalSeed,
@@ -45,7 +33,7 @@ export default function NationalMapPhase({
   const svgRef = useRef<SVGSVGElement>(null);
   const cardsRef = useRef<HTMLDivElement>(null);
 
-  const [subPhase, setSubPhase] = useState<"intro" | "feature">("intro");
+  const [feature, setFeature] = useState(-1);
 
   const cardSet = useMemo(
     () => FEATURE_CARD_SETS[Math.abs(nationalSeed) % FEATURE_CARD_SETS.length],
@@ -61,21 +49,9 @@ export default function NationalMapPhase({
     }));
   }, [cycleSeed]);
 
-  // Sub-phase scheduler
-  useEffect(() => {
-    if (subPhase === "intro") {
-      const t = setTimeout(() => setSubPhase("feature"), 3500 + INTRO_HOLD_MS);
-      return () => clearTimeout(t);
-    }
-    const t = setTimeout(onComplete, FEATURE_DISPLAY_MS);
-    return () => clearTimeout(t);
-  }, [subPhase, onComplete]);
-
   // Intro animation
-  useGSAP(
-    () => {
-      const tl = gsap.timeline();
-
+  usePhaseTimeline(
+    (tl) => {
       tl.fromTo(
         mapWrapperRef.current,
         { scaleX: 0 },
@@ -125,30 +101,25 @@ export default function NationalMapPhase({
           transformOrigin: "center center",
         });
       }
+      cardSet.cards.forEach((_, i) => {
+        tl.call(() => setFeature(i), [], 4.1 + i * FEATURE_SECONDS);
+      });
+      tl.call(onComplete, [], 4.1 + cardSet.cards.length * FEATURE_SECONDS);
     },
-    { scope: containerRef, dependencies: [cycleSeed] },
+    { scope: containerRef, dependencies: [cycleSeed, cardSet, onComplete] },
   );
-
-  // Stagger the three feature cards in when subPhase becomes 'feature'
-  useGSAP(
-    () => {
-      if (subPhase !== "feature" || !cardsRef.current) return;
-      const cards = cardsRef.current.querySelectorAll("[data-feature-card]");
-      gsap.fromTo(
-        cards,
-        { opacity: 0, y: 14 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.5,
-          stagger: 0.12,
-          ease: "power2.out",
-        },
-      );
+  const card = cardSet.cards[feature];
+  usePhaseTimeline(
+    (tl) => {
+      if (card && cardsRef.current)
+        tl.fromTo(
+          cardsRef.current,
+          { opacity: 0, y: 14 },
+          { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" },
+        );
     },
-    { scope: containerRef, dependencies: [subPhase] },
+    { scope: containerRef, dependencies: [card], revertOnUpdate: true },
   );
-
   return (
     <div ref={containerRef} className="eq-national" data-testid="national-map-phase">
       {/* Map fills the top portion of the stage at full width */}
@@ -215,26 +186,18 @@ export default function NationalMapPhase({
         </svg>
       </div>
 
-      {/* Three stacked feature cards centred in the room below the map */}
       <div className="eq-features-space">
-        {subPhase === "feature" && (
+        {card && (
           <div ref={cardsRef} className="eq-features" data-testid="national-feature-cards">
-            {cardSet.cards.map((card) => (
-              <div
-                key={card.title}
-                data-feature-card
-                className="eq-feature-card"
-                style={{ opacity: 0 }}
-              >
-                <div className="eq-feature-row">
-                  <card.icon className="eq-feature-icon" aria-hidden />
-                  <div className="eq-feature-copy">
-                    <p className="eq-feature-title">{card.title}</p>
-                    <p className="eq-feature-description">{card.description}</p>
-                  </div>
+            <div key={card.title} data-feature-card className="eq-feature-card">
+              <div className="eq-feature-row">
+                <card.icon className="eq-feature-icon" aria-hidden />
+                <div className="eq-feature-copy">
+                  <p className="eq-feature-title">{card.title}</p>
+                  <p className="eq-feature-description">{card.description}</p>
                 </div>
               </div>
-            ))}
+            </div>
           </div>
         )}
       </div>

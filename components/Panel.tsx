@@ -9,12 +9,7 @@ type PanelProps = {
 };
 
 /** Cut-corner console panel: accent shell + inset inner surface. */
-export function Panel({
-  children,
-  className,
-  innerClassName,
-  crosshairs = true,
-}: PanelProps) {
+export function Panel({ children, className, innerClassName, crosshairs = true }: PanelProps) {
   return (
     <div className={`panel ${className ?? ""}`.trim()}>
       <div className={`panel-inner ${innerClassName ?? ""}`.trim()}>

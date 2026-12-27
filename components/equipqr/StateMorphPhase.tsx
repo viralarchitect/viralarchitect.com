@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-import { gsap, useGSAP } from "./gsap";
+import { gsap, usePhaseTimeline } from "./gsap";
 import { MorphSVGPlugin } from "gsap/MorphSVGPlugin";
 import type { StateCode } from "./stateVectors";
 import { STATE_VECTORS } from "./stateVectors";
@@ -27,9 +27,9 @@ export default function StateMorphPhase({ stateKey, onComplete }: StateMorphPhas
   const pathRef = useRef<SVGPathElement>(null);
   const containerRef = useRef<SVGSVGElement>(null);
 
-  useGSAP(
-    () => {
-      gsap.to(pathRef.current, {
+  usePhaseTimeline(
+    (tl) => {
+      tl.to(pathRef.current, {
         duration: 0.9,
         ease: "power3.inOut",
         morphSVG: STATE_VECTORS[stateKey],

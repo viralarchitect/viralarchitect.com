@@ -12,10 +12,11 @@ export type AnimationPhases = {
   NationalMapPhase: typeof NationalMapPhase;
   PMChecklistPhase: typeof PMChecklistPhase;
 };
-let pending: Promise<ComponentType> | undefined;
+export type PlaybackProps = { paused?: boolean };
+let pending: Promise<ComponentType<PlaybackProps>> | undefined;
 
 /** Load the whole sequence before mounting, so phase changes never suspend or flash. */
-export function loadAnimation(): Promise<ComponentType> {
+export function loadAnimation(): Promise<ComponentType<PlaybackProps>> {
   if (!pending) {
     pending = Promise.all([
       import("./HeroAnimation"),
@@ -34,8 +35,8 @@ export function loadAnimation(): Promise<ComponentType> {
           NationalMapPhase: national.default,
           PMChecklistPhase: checklist.default,
         };
-        return function LoadedAnimation() {
-          return <Controller phases={phases} />;
+        return function LoadedAnimation({ paused }: PlaybackProps) {
+          return <Controller phases={phases} paused={paused} />;
         };
       })
       .catch((error) => {

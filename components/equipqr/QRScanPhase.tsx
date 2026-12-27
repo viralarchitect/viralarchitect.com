@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-import { gsap, useGSAP } from "./gsap";
+import { usePhaseTimeline } from "./gsap";
 
 interface QRScanPhaseProps {
   /** Called when Phase 2 (scaleX flatten) completes */
@@ -28,10 +28,8 @@ export default function QRScanPhase({ onPhaseComplete }: QRScanPhaseProps) {
   const qrGroupRef = useRef<SVGGElement>(null);
   const lineRef = useRef<SVGLineElement>(null);
 
-  useGSAP(
-    () => {
-      const tl = gsap.timeline();
-
+  usePhaseTimeline(
+    (tl) => {
       // Phase 1: scanline sweeps top → bottom across the icon
       tl.to(scanlineRef.current, {
         attr: { y: QR_OFFSET + QR_SIZE - 8 },

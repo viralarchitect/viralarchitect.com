@@ -12,7 +12,7 @@
   padding: 8px 14px;
   border-bottom: 1px solid rgba(var(--accent-rgb), 0.18);
   color: var(--fg-lo);
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 0.05em;
 }
 .eq-motion-toggle {
@@ -50,7 +50,7 @@
 .eq-model-caption {
   padding: 8px 14px 16px;
   color: var(--fg-lo);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .eq-sequence {
@@ -117,7 +117,7 @@
   flex: 1;
 }
 .equipqr-stage .eq-feature-title {
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -126,7 +126,7 @@
   line-height: 1.4;
 }
 .equipqr-stage .eq-feature-description {
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.375;
   color: #fafafad9;
 }
@@ -153,10 +153,10 @@
   overflow: hidden;
 }
 .equipqr-stage .eq-order-title {
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.06em;
   color: hsl(var(--primary));
   margin-bottom: 6px;
   padding: 0 2px;
@@ -166,7 +166,7 @@
   margin-bottom: 6px;
 }
 .equipqr-stage .eq-checklist-heading {
-  font-size: 7px;
+  font-size: 12px;
   font-weight: 500;
   color: #a3a3a3;
   text-transform: uppercase;
@@ -202,7 +202,7 @@
   color: #0a0a0a;
 }
 .eq-item-label {
-  font-size: 7.5px;
+  font-size: 12px;
   line-height: 1.25;
   color: #fafafacc;
 }
@@ -217,7 +217,7 @@
   padding: 6px 8px;
 }
 .eq-export-transition {
-  font-size: 7.5px;
+  font-size: 12px;
   font-weight: 600;
   transition:
     background 0.5s,
@@ -238,28 +238,26 @@
   width: 10px;
   height: 10px;
 }
-/* Keep all three national cards inside the square stage on narrow phones. */
-@container (max-width: 300px) {
+@container (max-width: 328px) {
   .eq-national .eq-full-width {
-    height: 40%;
+    height: 48%;
     aspect-ratio: auto;
   }
   .eq-features-space {
-    padding: 0 8px 4px;
+    padding: 0 4px 4px;
   }
-  .eq-features {
-    gap: 3px;
+  .eq-checklist-slot {
+    left: 4% !important;
+    right: 4% !important;
   }
-  .eq-feature-card {
-    padding: 3px 6px;
+  .eq-checklist-card {
+    padding: 6px;
   }
-  .equipqr-stage .eq-feature-title {
-    font-size: 7px;
-    letter-spacing: 0.05em;
-    margin-bottom: 1px;
+  .eq-checklist-section {
+    margin-bottom: 3px;
   }
-  .equipqr-stage .eq-feature-description {
-    font-size: 9px;
-    line-height: 1.2;
+  .eq-export {
+    margin-top: 4px;
+    padding: 4px;
   }
 }

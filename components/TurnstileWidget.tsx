@@ -1,75 +1,96 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { UPLINK_ACTION } from "@/lib/uplink-validation";
 
 declare global {
   interface Window {
-    uplinkTurnstileSuccess?: (token: string) => void;
-    uplinkTurnstileError?: () => void;
-    uplinkTurnstileExpired?: () => void;
     turnstile?: {
-      reset: (widgetId?: string) => void;
+      render: (
+        container: HTMLElement,
+        options: {
+          sitekey: string;
+          action: string;
+          theme: "dark";
+          size: "compact" | "flexible";
+          callback: (token: string) => void;
+          "error-callback": () => void;
+          "expired-callback": () => void;
+          "timeout-callback": () => void;
+        },
+      ) => string;
+      remove: (widgetId: string) => void;
     };
   }
 }
 
-type TurnstileWidgetProps = {
-  onToken: (token: string) => void;
-  onError?: () => void;
-  onExpire?: () => void;
+type Props = {
+  siteKey: string;
+  onChange: (value: string | null) => void;
 };
 
-export function TurnstileWidget({
-  onToken,
-  onError,
-  onExpire,
-}: TurnstileWidgetProps) {
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+export function TurnstileWidget({ siteKey, onChange }: Props) {
+  const container = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!siteKey) return;
+    const element = container.current;
+    if (!ready || !element) return;
+    const api = window.turnstile;
+    if (!api) {
+      onChange(null);
+      return;
+    }
 
-    window.uplinkTurnstileSuccess = onToken;
-    window.uplinkTurnstileError = () => onError?.();
-    window.uplinkTurnstileExpired = () => onExpire?.();
-
+    let id: string | undefined;
+    let compact: boolean | undefined;
+    let generation = 0;
+    function render() {
+      if (!element || !api) return;
+      const narrow = element.clientWidth < 300;
+      if (compact === narrow) return;
+      compact = narrow;
+      const current = ++generation;
+      if (id !== undefined) api.remove(id);
+      const update = (token: string | null) => {
+        if (current === generation) onChange(token);
+      };
+      update("");
+      try {
+        id = api.render(element, {
+          sitekey: siteKey,
+          action: UPLINK_ACTION,
+          theme: "dark",
+          size: narrow ? "compact" : "flexible",
+          callback: update,
+          "error-callback": () => update(null),
+          "expired-callback": () => update(""),
+          "timeout-callback": () => update(null),
+        });
+      } catch {
+        update(null);
+      }
+    }
+    render();
+    const observer = new ResizeObserver(render);
+    observer.observe(element);
     return () => {
-      delete window.uplinkTurnstileSuccess;
-      delete window.uplinkTurnstileError;
-      delete window.uplinkTurnstileExpired;
+      generation++;
+      observer.disconnect();
+      if (id !== undefined) api.remove(id);
     };
-  }, [siteKey, onToken, onError, onExpire]);
-
-  if (!siteKey) {
-    return (
-      <p className="hexline err uplink-turnstile-warn">
-        WARN :: TURNSTILE SITE KEY UNCONFIGURED
-      </p>
-    );
-  }
+  }, [ready, siteKey, onChange]);
 
   return (
     <>
       <Script
-        src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+        src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         strategy="afterInteractive"
+        onReady={() => setReady(true)}
+        onError={() => onChange(null)}
       />
-      <div className="uplink-turnstile">
-        <div
-          className="cf-turnstile"
-          data-sitekey={siteKey}
-          data-theme="dark"
-          data-action="uplink-submit"
-          data-callback="uplinkTurnstileSuccess"
-          data-error-callback="uplinkTurnstileError"
-          data-expired-callback="uplinkTurnstileExpired"
-        />
-      </div>
+      <div className="uplink-turnstile" ref={container} />
     </>
   );
-}
-
-export function resetTurnstileWidget(): void {
-  window.turnstile?.reset();
 }

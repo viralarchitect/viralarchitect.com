@@ -20,6 +20,9 @@ function mailTransport(): Transporter {
 
   cachedTransport = nodemailer.createTransport({
     service: "gmail",
+    connectionTimeout: 7000,
+    greetingTimeout: 5000,
+    socketTimeout: 10000,
     auth: { user, pass },
   });
   return cachedTransport;

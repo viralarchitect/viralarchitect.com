@@ -127,17 +127,11 @@ function parseCellKey(key: string): [number, number] {
 }
 
 function gridCoord(x: number, y: number): [number, number] {
-  return [
-    Math.round((x - GRID_ORIGIN_X) / PITCH),
-    Math.round((y - GRID_ORIGIN_Y) / PITCH),
-  ];
+  return [Math.round((x - GRID_ORIGIN_X) / PITCH), Math.round((y - GRID_ORIGIN_Y) / PITCH)];
 }
 
 function cellCenter(col: number, row: number): [number, number] {
-  return [
-    GRID_ORIGIN_X + col * PITCH + SQUARE / 2,
-    GRID_ORIGIN_Y + row * PITCH + SQUARE / 2,
-  ];
+  return [GRID_ORIGIN_X + col * PITCH + SQUARE / 2, GRID_ORIGIN_Y + row * PITCH + SQUARE / 2];
 }
 
 function distanceFromCenter(col: number, row: number): number {
@@ -403,7 +397,6 @@ export function attachEmblemHover(container: HTMLElement, svg: SVGSVGElement): (
     }
 
     for (const wave of waves) {
-      if (wave.frontier.length === 0 || wave.age > 14) continue;
       expandWave(wave, dimGrid, segments, glowMap);
     }
 
@@ -423,7 +416,7 @@ export function attachEmblemHover(container: HTMLElement, svg: SVGSVGElement): (
     waves.splice(
       0,
       waves.length,
-      ...waves.filter((wave) => wave.frontier.length > 0 && wave.age <= 16),
+      ...waves.filter((wave) => wave.frontier.length > 0 && wave.age < 15),
     );
 
     applyGlows(glowMap, dimGrid);
@@ -439,30 +432,46 @@ export function attachEmblemHover(container: HTMLElement, svg: SVGSVGElement): (
     restoreAll();
   };
 
-  const startHover = (): void => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let hovered = container.matches(":hover");
+  let focused = container.matches(":focus-within");
+  const syncHover = (): void => {
+    if ((!hovered && !focused) || motion.matches || document.hidden) {
+      if (tickId !== null) stopHover();
+      return;
+    }
+    if (tickId !== null) return;
     container.classList.add("is-hovering");
     lastSpawnAt = 0;
     tick(performance.now());
     tickId = window.setInterval(() => tick(performance.now()), 70);
   };
 
-  const onFocusOut = (event: FocusEvent): void => {
-    if (container.contains(event.relatedTarget as Node)) return;
-    stopHover();
+  const onPointer = (event: MouseEvent): void => {
+    hovered = event.type === "mouseenter";
+    syncHover();
+  };
+  const onFocus = (event: FocusEvent): void => {
+    focused = event.type === "focusin";
+    syncHover();
   };
 
-  container.addEventListener("mouseenter", startHover);
-  container.addEventListener("mouseleave", stopHover);
-  container.addEventListener("focusin", startHover);
-  container.addEventListener("focusout", onFocusOut);
+  container.addEventListener("mouseenter", onPointer);
+  container.addEventListener("mouseleave", onPointer);
+  container.addEventListener("focusin", onFocus);
+  container.addEventListener("focusout", onFocus);
+  motion.addEventListener("change", syncHover);
+  document.addEventListener("visibilitychange", syncHover);
+  syncHover();
 
   return () => {
     stopHover();
     trailLayer.remove();
-    container.removeEventListener("mouseenter", startHover);
-    container.removeEventListener("mouseleave", stopHover);
-    container.removeEventListener("focusin", startHover);
-    container.removeEventListener("focusout", onFocusOut);
+    container.removeEventListener("mouseenter", onPointer);
+    container.removeEventListener("mouseleave", onPointer);
+    container.removeEventListener("focusin", onFocus);
+    container.removeEventListener("focusout", onFocus);
+    motion.removeEventListener("change", syncHover);
+    document.removeEventListener("visibilitychange", syncHover);
   };
 }

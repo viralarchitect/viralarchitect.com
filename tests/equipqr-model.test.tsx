@@ -78,7 +78,7 @@ test("reduced motion retains static artwork and never loads the animation", asyn
   expect(container.querySelector(".equipqr-stage")?.getAttribute("aria-hidden")).toBe("true");
 });
 
-test("loads near viewport, starts only when visible, cleans up offscreen/hidden/pause", async () => {
+test("loads near viewport, starts only when visible, cleans up offscreen or hidden and retains the paused frame", async () => {
   const { unmount } = render(<EquipQRModel />);
   expect(loadAnimation).not.toHaveBeenCalled();
   intersect(true, false);
@@ -93,8 +93,10 @@ test("loads near viewport, starts only when visible, cleans up offscreen/hidden/
   }
   intersect(true, true);
   await loaded();
+  const frame = screen.getByTestId("running-demo");
   fireEvent.click(screen.getByRole("button", { name: "Pause animation" }));
-  expect(vi.getTimerCount()).toBe(0);
+  expect(screen.getByTestId("running-demo")).toBe(frame);
+  expect(frame.parentElement?.dataset.playback).toBe("paused");
   fireEvent.click(screen.getByRole("button", { name: "Play animation" }));
   await loaded();
   act(() => {

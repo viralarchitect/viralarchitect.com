@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { attachEmblemHover, classifyEmblemSquares } from "@/lib/emblem-hover";
 
@@ -7,41 +8,35 @@ const LOGO_SRC = "/Viral-Architect-Logo.svg";
 
 export function EmblemLogo() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
-
+    const layer = layerRef.current;
+    if (!container || !layer) return;
+    const controller = new AbortController();
     let detachHover: (() => void) | undefined;
-    let cancelled = false;
 
-    fetch(LOGO_SRC)
-      .then((response) => {
-        if (!response.ok) throw new Error(`Failed to load emblem (${response.status})`);
-        return response.text();
-      })
-      .then((svgMarkup) => {
-        if (cancelled) return;
-        container.innerHTML = svgMarkup;
-
-        const svg = container.querySelector("svg");
-        if (!svg) return;
-
-        svg.setAttribute("role", "presentation");
-        svg.setAttribute("aria-hidden", "true");
-        svg.classList.add("emblem-svg");
-
+    fetch(LOGO_SRC, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok || !response.headers.get("content-type")?.startsWith("image/svg+xml"))
+          return;
+        const doc = new DOMParser().parseFromString(await response.text(), "image/svg+xml");
+        if (controller.signal.aborted || doc.querySelector("parsererror")) return;
+        const svg = doc.querySelector("svg");
+        if (!svg || !svg.querySelector("rect.bright-square")) return;
         classifyEmblemSquares(svg);
+        layer.replaceChildren(svg);
         detachHover = attachEmblemHover(container, svg);
       })
       .catch(() => {
-        if (cancelled || !container) return;
-        container.innerHTML = `<img src="${LOGO_SRC}" width="400" height="400" alt="" />`;
+        if (!controller.signal.aborted) layer.replaceChildren();
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
       detachHover?.();
+      layer.replaceChildren();
     };
   }, []);
 
@@ -52,6 +47,9 @@ export function EmblemLogo() {
       role="img"
       aria-label="Viral Architect logo"
       tabIndex={0}
-    />
+    >
+      <div className="emblem-layer" ref={layerRef} aria-hidden="true" />
+      <Image src={LOGO_SRC} width={400} height={400} alt="" unoptimized loading="eager" />
+    </div>
   );
 }

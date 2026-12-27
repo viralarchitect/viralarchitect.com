@@ -23,7 +23,6 @@ function subscribe(callback: () => void) {
 /**
  * Returns true when the user has enabled "prefers-reduced-motion: reduce".
  * Uses useSyncExternalStore so the value is correct on the first client render
- * (mirrors the pattern in src/hooks/use-mobile.tsx).
  */
 export function usePrefersReducedMotion(): boolean {
   return React.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);

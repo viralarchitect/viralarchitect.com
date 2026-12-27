@@ -12,25 +12,17 @@ const CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${turnstile}${live("https://vercel.live")}`,
   `style-src 'self' 'unsafe-inline'${live("https://vercel.live")}`,
-  `img-src 'self' data: https://placehold.co${live("blob: https://vercel.live https://vercel.com")}`,
+  `img-src 'self' data:${live("blob: https://vercel.live https://vercel.com")}`,
   `font-src 'self'${live("https://vercel.live https://assets.vercel.com")}`,
   `connect-src 'self' ${turnstile}${live("https://vercel.live wss://*.pusher.com")}`,
   `frame-src 'self' ${turnstile}${live("https://vercel.live")}`,
+  "object-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "placehold.co",
-        pathname: "/**",
-      },
-    ],
-  },
   async headers() {
     return [
       {

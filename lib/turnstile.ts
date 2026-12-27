@@ -1,60 +1,49 @@
-/** Server-side Cloudflare Turnstile siteverify. */
+import { UPLINK_ACTION } from "./uplink-validation";
 
-const SITEVERIFY_URL =
-  "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-
-const SITEVERIFY_TIMEOUT_MS = 3000;
-
-export type TurnstileVerifyResult =
-  | { ok: true }
-  | { ok: false; errorCodes: string[] };
+const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
 export async function verifyTurnstileToken(
   token: string,
-  remoteIp?: string | null,
-): Promise<TurnstileVerifyResult> {
+): Promise<"verified" | "rejected" | "unavailable"> {
   const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) {
-    return { ok: false, errorCodes: ["missing-secret"] };
-  }
-
-  const body = new URLSearchParams({
-    secret,
-    response: token,
-  });
-  if (remoteIp) body.set("remoteip", remoteIp);
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), SITEVERIFY_TIMEOUT_MS);
+  if (!secret) return "unavailable";
 
   try {
-    const res = await fetch(SITEVERIFY_URL, {
+    const response = await fetch(SITEVERIFY_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body,
-      signal: controller.signal,
+      body: new URLSearchParams({ secret, response: token }),
+      signal: AbortSignal.timeout(5000),
     });
+    if (!response.ok) return "unavailable";
 
-    if (!res.ok) {
-      return { ok: false, errorCodes: [`http-${res.status}`] };
+    const data = await response.json();
+    if (data?.success !== true) {
+      const errors: unknown = data?.["error-codes"];
+      return Array.isArray(errors) &&
+        errors.some(
+          (code) =>
+            code === "invalid-input-response" ||
+            code === "timeout-or-duplicate" ||
+            code === "missing-input-response",
+        )
+        ? "rejected"
+        : "unavailable";
     }
-
-    const data = (await res.json()) as {
-      success?: boolean;
-      "error-codes"?: string[];
-    };
-
-    if (data.success) return { ok: true };
-    return { ok: false, errorCodes: data["error-codes"] ?? ["unknown"] };
+    const hosts =
+      process.env.VERCEL_ENV === "production"
+        ? ["viralarchitect.com", "www.viralarchitect.com"]
+        : process.env.VERCEL_ENV === "preview"
+          ? [
+              process.env.VERCEL_URL,
+              process.env.VERCEL_BRANCH_URL,
+              process.env.TURNSTILE_PREVIEW_HOSTNAME,
+            ]
+          : ["localhost", "127.0.0.1"];
+    if (data.action !== UPLINK_ACTION || !data.hostname || !hosts.includes(data.hostname)) {
+      return "rejected";
+    }
+    return "verified";
   } catch {
-    return { ok: false, errorCodes: ["network-error"] };
-  } finally {
-    clearTimeout(timeout);
+    return "unavailable";
   }
-}
-
-export function clientIpFromHeaders(headers: Headers): string | null {
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() ?? null;
-  return headers.get("x-real-ip");
 }

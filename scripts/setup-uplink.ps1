@@ -1,99 +1,117 @@
-# End-to-end Uplink credential setup (Turnstile widget + Vercel env vars).
-# Prerequisites (browser — tabs opened by setup-uplink-credentials.ps1):
-#   1. Cloudflare API token with Account.Turnstile:Edit (+ Read) on account b38e5d6536f4208b8eff37a85180058e
-#      Update 1Password item cloudflare-write credential if the token was rotated.
-#   2. Google App Password in 1Password item gmail-app-password (ndq3qzvdspc6y5rmvsbvpgzp2m)
-#
-# Usage: pwsh -File scripts/setup-uplink.ps1
-
-$ErrorActionPreference = "Stop"
-$Root = Split-Path -Parent $PSScriptRoot
-Set-Location $Root
-
-$VaultId = "phqzta7t7exkddtreg5o35jdxy"
-$AccountId = "b38e5d6536f4208b8eff37a85180058e"
-$WidgetName = "viralarchitect.com Uplink"
-
-Write-Host "==> Loading Cloudflare credentials from 1Password..."
-$cfToken = op read "op://$VaultId/cloudflare-write/credential"
-$headers = @{
-  Authorization = "Bearer $cfToken"
-  "Content-Type" = "application/json"
-}
-
-Write-Host "==> Verifying Cloudflare API token..."
-$verify = Invoke-RestMethod -Method Get -Headers @{ Authorization = "Bearer $cfToken" } `
-  -Uri "https://api.cloudflare.com/client/v4/user/tokens/verify"
-if (-not $verify.success) { throw "Cloudflare token verification failed." }
-
-$listUri = "https://api.cloudflare.com/client/v4/accounts/$AccountId/challenges/widgets"
-$list = Invoke-RestMethod -Method Get -Headers $headers -Uri $listUri
-$widget = @($list.result | Where-Object { $_.name -eq $WidgetName }) | Select-Object -First 1
-
-if (-not $widget) {
-  Write-Host "==> Creating Turnstile widget '$WidgetName'..."
-  $body = @{
-    name = $WidgetName
-    domains = @("viralarchitect.com", "www.viralarchitect.com", "localhost")
-    mode = "managed"
-    bot_fight_mode = $false
-    region = "world"
-  } | ConvertTo-Json
-  try {
-    $created = Invoke-RestMethod -Method Post -Headers $headers -Uri $listUri -Body $body
-    $widget = $created.result
-  } catch {
-    throw @"
-Turnstile widget creation failed (likely missing Account.Turnstile:Edit).
-In the Cloudflare API Tokens page, edit cloudflare-write to add Turnstile Edit on this account, update 1Password, then re-run this script.
-"@
-  }
-} else {
-  Write-Host "==> Reusing existing Turnstile widget."
-}
-
-$siteKey = $widget.sitekey
-$secret = $widget.secret
-if (-not $secret) {
-  $detail = Invoke-RestMethod -Method Get -Headers $headers -Uri "$listUri/$siteKey"
-  $secret = $detail.result.secret
-}
-if (-not $secret) { throw "Could not retrieve Turnstile secret (token may need Account.Turnstile:Read)." }
-
-Write-Host "==> Site key: $siteKey"
-
-Write-Host "==> Writing .env.local (gitignored)..."
-$gmailPass = ""
-try {
-  $gmailPass = op read "op://$VaultId/gmail-app-password/credential"
-} catch {
-  Write-Host "WARN: gmail-app-password not in 1Password yet — GMAIL_APP_PASSWORD omitted from .env.local"
-}
-
-$envLines = @(
-  "NEXT_PUBLIC_TURNSTILE_SITE_KEY=$siteKey",
-  "TURNSTILE_SECRET_KEY=$secret",
-  "GMAIL_USER=viral.architect@gmail.com"
+# Configure exactly one deployment target. See docs/uplink.md.
+#Requires -Version 7.0
+param(
+    [ValidateSet('local','development','preview','production')]
+    [string]$Target = 'local',
+    [string]$PreviewHostname,
+    [switch]$WidgetOnly
 )
-if ($gmailPass) { $envLines += "GMAIL_APP_PASSWORD=$gmailPass" }
-$envLines -join "`n" | Set-Content -Path ".env.local" -Encoding utf8NoBOM
 
-function Set-VercelEnv($name, $value) {
-  Write-Host "==> vercel env add $name (production, preview, development)"
-  foreach ($env in @("production", "preview", "development")) {
-    vercel env add $name $env --value $value --yes --force --scope columbia-cloudworks-llc 2>&1 | Out-Null
-  }
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$vault = 'ViralArchitect.com Agents'
+$account = $env:CLOUDFLARE_ACCOUNT_ID
+if (-not $account -or $account -notmatch '^[0-9a-f]{32}$') { throw 'Set CLOUDFLARE_ACCOUNT_ID first.' }
+
+function Read-UplinkSecret([string]$Item, [string]$Field) {
+    $value = op read "op://$vault/$Item/$Field"
+    if ($LASTEXITCODE -ne 0 -or -not $value -or $value -isnot [string] -or -not $value.Trim()) {
+        throw "Could not read $Item / $Field. No configuration was written."
+    }
+    return $value.Trim()
 }
 
-Set-VercelEnv "NEXT_PUBLIC_TURNSTILE_SITE_KEY" $siteKey
-Set-VercelEnv "TURNSTILE_SECRET_KEY" $secret
-Set-VercelEnv "GMAIL_USER" "viral.architect@gmail.com"
-if ($gmailPass) {
-  Set-VercelEnv "GMAIL_APP_PASSWORD" $gmailPass
-} else {
-  Write-Host "SKIP: GMAIL_APP_PASSWORD not set in Vercel (add gmail-app-password to 1Password and re-run)."
+$widgetName = 'viralarchitect.com Uplink'
+$mailItem = 'gmail-app-password'
+switch ($Target) {
+    'production' { $domains = @('viralarchitect.com', 'www.viralarchitect.com') }
+    'preview' {
+        if ([uri]::CheckHostName($PreviewHostname) -ne 'Dns' -or $PreviewHostname -notmatch '\.') {
+            throw 'Supply a stable preview domain with -PreviewHostname.'
+        }
+        $domains = @($PreviewHostname.ToLowerInvariant())
+        $mailItem += '-preview'
+        $widgetName += ' preview'
+    }
+    default {
+        $domains = @('localhost', '127.0.0.1')
+        $mailItem += '-development'
+        $widgetName += ' development'
+    }
 }
 
-Write-Host ""
-Write-Host "Done. Local .env.local updated; Vercel env vars pushed for viral-architect."
-Write-Host "Redeploy production after merge for env vars to take effect on the live site."
+if (-not $WidgetOnly) {
+    $gmailUser = Read-UplinkSecret $mailItem 'username'
+    $gmailPass = Read-UplinkSecret $mailItem 'credential'
+    if ($Target -ne 'local') {
+        if (-not (Test-Path -LiteralPath "$root/.vercel/project.json")) { throw 'Run vercel link for the portfolio first.' }
+        $project = Get-Content -LiteralPath "$root/.vercel/project.json" -Raw | ConvertFrom-Json
+        if ($project.projectName -ne 'viral-architect') { throw 'Check the linked Vercel project name.' }
+    }
+}
+
+$token = $env:CLOUDFLARE_API_TOKEN
+if (-not $token) { $token = Read-UplinkSecret 'cloudflare-write' 'credential' }
+$headers = @{ Authorization = "Bearer $token" }
+$uri = "https://api.cloudflare.com/client/v4/accounts/$account/challenges/widgets"
+$list = Invoke-RestMethod -Method Get -Headers $headers -Uri $uri
+if (-not $list.success) { throw 'Could not list Turnstile widgets.' }
+$widget = $list.result | Where-Object { $_.name -eq $widgetName } | Select-Object -First 1
+if (-not $widget) {
+    $body = @{ name = $widgetName; domains = $domains; mode = 'managed' } | ConvertTo-Json
+    $created = Invoke-RestMethod -Method Post -Headers $headers -Uri $uri -ContentType 'application/json' -Body $body
+    if (-not $created.success) { throw 'Turnstile widget creation failed.' }
+    $widget = $created.result
+}
+if (-not $widget.sitekey) { throw 'Missing Turnstile site key.' }
+foreach ($domain in $domains) {
+    if ($domain -notin $widget.domains) { throw "Add $domain to the $widgetName widget before continuing." }
+}
+if ($WidgetOnly) {
+    Write-Host "Turnstile widget ready. Site key $($widget.sitekey)"
+    return
+}
+if (-not $widget.secret) {
+    $widget = (Invoke-RestMethod -Method Get -Headers $headers -Uri "$uri/$($widget.sitekey)").result
+}
+if (-not $widget.sitekey -or -not $widget.secret) { throw 'Cannot read the Turnstile credentials.' }
+$values = [ordered]@{
+    TURNSTILE_SECRET_KEY = $widget.secret
+    GMAIL_USER = $gmailUser
+    GMAIL_APP_PASSWORD = $gmailPass
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY = $widget.sitekey
+}
+if ($Target -eq 'preview') { $values['TURNSTILE_PREVIEW_HOSTNAME'] = $domains[0] }
+foreach ($value in $values.Values) {
+    if ($value -match '[\r\n"$\\]') { throw 'Expected single-line service credentials.' }
+}
+
+if ($Target -eq 'local') {
+    $path = Join-Path $root '.env.local'
+    $lines = if (Test-Path -LiteralPath $path) { Get-Content -LiteralPath $path }
+    $keep = @(foreach ($line in $lines) {
+        if ($line -match '^\s*(?:export\s+)?(\w+)\s*=' -and $values.Contains($Matches[1])) { continue }
+        $line
+    })
+    $new = foreach ($key in $values.Keys) { '{0}="{1}"' -f $key, $values[$key] }
+    $temp = "$path.$([guid]::NewGuid()).local"
+    try {
+        Set-Content -LiteralPath $temp -Value ($keep + $new) -Encoding utf8NoBOM
+        [IO.File]::Move($temp, $path, $true)
+    } finally {
+        if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp }
+    }
+    Write-Host 'Updated only the Uplink keys in .env.local.'
+    return
+}
+
+Push-Location -LiteralPath $root
+try {
+    foreach ($key in $values.Keys) {
+        $values[$key] | vercel env add $key $Target --yes --force --scope columbia-cloudworks-llc
+        if ($LASTEXITCODE -ne 0) { throw "Failed to update $key in $Target. Check earlier writes before retrying." }
+    }
+    Write-Host "Updated Uplink in $Target. Redeploy that environment to use the new settings."
+} finally {
+    Pop-Location
+}

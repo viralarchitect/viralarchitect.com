@@ -1,5 +1,7 @@
 # EquipQR system model — v0.1.5
 
+This release report records the original port. The launch update now freezes the current frame on manual pause, shows national features one at a time and still releases active playback when scrolled off screen.
+
 ## Source and scope
 
 Ported from EquipQR production `origin/main` at `f47eb04861dfc6600c811eff02a23b95145b9571` (v3.32.0). The source checkout is on preview with unrelated local changes; those changes and the checkout were preserved. No EquipQR source files were modified. The relevant working-copy animation files were also compared to production and matched.

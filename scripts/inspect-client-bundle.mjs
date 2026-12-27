@@ -3,7 +3,10 @@ import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 
 const base = process.argv[2] || "http://127.0.0.1:3003";
-const html = await (await fetch(base)).text();
+const page = await fetch(base);
+assert.equal(page.status, 200);
+assert.match(page.headers.get("content-type") ?? "", /text\/html/);
+const html = await page.text();
 const paths = [
   ...new Set(
     [...html.matchAll(/<script[^>]+src="([^"]+)"/g)]
@@ -11,12 +14,15 @@ const paths = [
       .filter((p) => p.startsWith("/_next/")),
   ),
 ];
+assert.ok(paths.length, "No initial Next.js client scripts found");
 let raw = 0,
   gzip = 0;
 for (const path of paths) {
   const response = await fetch(new URL(path, base));
   assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /javascript/);
   const buffer = Buffer.from(await response.arrayBuffer());
+  assert.ok(buffer.length, path);
   raw += buffer.length;
   gzip += gzipSync(buffer).length;
   assert.doesNotMatch(

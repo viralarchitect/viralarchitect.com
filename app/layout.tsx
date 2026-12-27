@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Oswald } from "next/font/google";
-import { ConsoleProvider } from "@/components/ConsoleProvider";
 import "./globals.css";
 import { SITE_URL, SITE_TITLE, SITE_DESCRIPTION, indexingPolicy } from "@/lib/seo";
 import { PROFILE, SOCIAL_LINKS } from "@/content/profile";
@@ -58,7 +57,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${fontMono.variable} ${fontDisplay.variable}`}>
-      <body data-grid="on" data-scan="on">
+      <body>
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>
@@ -77,7 +76,7 @@ export default function RootLayout({
             }).replace(/</g, "\\u003c"),
           }}
         />
-        <ConsoleProvider>{children}</ConsoleProvider>
+        {children}
       </body>
     </html>
   );
