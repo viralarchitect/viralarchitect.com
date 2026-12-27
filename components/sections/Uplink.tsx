@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Panel } from "@/components/Panel";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { UPLINK } from "@/content/profile";
+import { identifyDraft } from "@/lib/uplink-submission";
 import {
   UPLINK_MAX_CALLSIGN,
   UPLINK_MAX_EMAIL,
@@ -19,7 +20,7 @@ const idle: Status = { kind: "idle", message: "" };
 const uncertain: Status = {
   kind: "uncertain",
   message:
-    "Delivery couldn’t be confirmed. Your draft is still here. Resending could deliver a duplicate.",
+    "We lost the confirmation. Retry this draft in this tab within 48 hours to check or finish sending it.",
 };
 
 function ContactForm({ siteKey }: { siteKey: string }) {
@@ -28,6 +29,7 @@ function ContactForm({ siteKey }: { siteKey: string }) {
   const [token, setToken] = useState<string | null>("");
   const [attempt, setAttempt] = useState(0);
   const busy = useRef(false);
+  const pending = useRef(new Map<string, string>());
   const sending = status.kind === "sending";
 
   useEffect(() => {
@@ -43,7 +45,7 @@ function ContactForm({ siteKey }: { siteKey: string }) {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current || status.kind === "uncertain" || status.kind === "unavailable") return;
+    if (busy.current || status.kind === "unavailable") return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const result = validateUplinkFields({ ...Object.fromEntries(data), turnstileToken: token });
@@ -51,19 +53,46 @@ function ContactForm({ siteKey }: { siteKey: string }) {
       setStatus({ kind: "error", message: result.error });
       return;
     }
+    if (!crypto.subtle || !crypto.randomUUID) {
+      setStatus({
+        kind: "error",
+        message: "This browser can’t send securely. Please use the email link.",
+      });
+      return;
+    }
     busy.current = true;
     setStatus({ kind: "sending", message: "Sending…" });
     try {
+      const draft = await identifyDraft(result.value, pending.current);
       const response = await fetch("/api/uplink", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": draft.id },
         body: JSON.stringify({ ...result.value, _checksum: data.get("_checksum") }),
         signal: AbortSignal.timeout(45000),
       });
       const payload = await response.json().catch(() => null);
-      if (response.ok && payload?.ack) {
+      if (response.status === 200 && payload?.ack === true) {
+        draft.acknowledge();
         form.reset();
         setStatus({ kind: "sent", message: "Message sent. Thanks for getting in touch." });
+      } else if (response.status === 202) {
+        setStatus({
+          kind: "uncertain",
+          message: "Your message is still sending. Wait a moment, then retry to check its status.",
+        });
+      } else if (response.status === 409 && payload?.state === "unknown") {
+        setStatus({
+          kind: "error",
+          message:
+            "Delivery is uncertain. We’ve blocked a repeat send. Please use the email link if you need confirmation.",
+        });
+      } else if (response.status === 503 && payload?.state === "unavailable") {
+        setStatus({
+          kind: "uncertain",
+          message: "We couldn’t check delivery. Keep this draft and retry in a few minutes.",
+        });
+      } else if (response.status === 502 && payload?.state === "retryable") {
+        setStatus({ kind: "uncertain", message: "Your message wasn’t sent. Please retry." });
       } else if (response.status === 403 || response.status === 503) {
         setStatus({
           kind: response.status === 403 ? "challenge" : "unavailable",
@@ -96,7 +125,8 @@ function ContactForm({ siteKey }: { siteKey: string }) {
       action="/api/uplink"
       onSubmit={onSubmit}
       onInput={() => {
-        if (status.kind === "error" || status.kind === "sent") setStatus(idle);
+        if (status.kind === "error" || status.kind === "uncertain" || status.kind === "sent")
+          setStatus(idle);
       }}
     >
       <input
@@ -156,18 +186,13 @@ function ContactForm({ siteKey }: { siteKey: string }) {
           >
             Try again
           </button>
-        ) : status.kind === "uncertain" ? (
-          <button
-            key="allow-resend"
-            className="execute-btn"
-            type="button"
-            onClick={() => setStatus(idle)}
-          >
-            Allow resend
-          </button>
         ) : (
           <button className="execute-btn" type="submit" disabled={!token || sending}>
-            {sending ? "Sending…" : "Send message ↗"}
+            {sending
+              ? "Sending…"
+              : status.kind === "uncertain"
+                ? "Retry message"
+                : "Send message ↗"}
           </button>
         )}
         {token === null && !sending && (
