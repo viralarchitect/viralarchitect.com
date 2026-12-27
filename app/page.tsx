@@ -3,6 +3,7 @@ import { ConsoleFooter } from "@/components/ConsoleFooter";
 import { Initialize } from "@/components/sections/Initialize";
 import { Deployments } from "@/components/sections/Deployments";
 import { Specs } from "@/components/sections/Specs";
+import { uplinkSiteKey } from "@/lib/uplink-config";
 import { Uplink } from "@/components/sections/Uplink";
 import { Reliability } from "@/components/sections/Reliability";
 import { Automation } from "@/components/sections/Automation";
@@ -18,7 +19,7 @@ export default function Home() {
         <Automation />
         <Deployments />
         <Specs />
-        <Uplink />
+        <Uplink siteKey={uplinkSiteKey()} />
       </main>
       <ConsoleFooter />
     </>

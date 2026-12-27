@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { gsap, usePhaseTimeline } from "./gsap";
 import { MorphSVGPlugin } from "gsap/MorphSVGPlugin";
 import type { StateCode } from "./stateVectors";
-import { STATE_VECTORS } from "./stateVectors";
+import { statePath } from "./dotPositions";
 import { HERO_VERTICAL_LINE } from "./heroGeometry";
 
 gsap.registerPlugin(MorphSVGPlugin);
@@ -32,7 +32,7 @@ export default function StateMorphPhase({ stateKey, onComplete }: StateMorphPhas
       tl.to(pathRef.current, {
         duration: 0.9,
         ease: "power3.inOut",
-        morphSVG: STATE_VECTORS[stateKey],
+        morphSVG: statePath(stateKey),
         onComplete,
       });
     },

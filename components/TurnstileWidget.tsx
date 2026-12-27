@@ -1,7 +1,6 @@
 "use client";
 
-import Script from "next/script";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { UPLINK_ACTION } from "@/lib/uplink-validation";
 
 declare global {
@@ -32,27 +31,30 @@ type Props = {
 
 export function TurnstileWidget({ siteKey, onChange }: Props) {
   const container = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const element = container.current;
-    if (!ready || !element) return;
-    const api = window.turnstile;
-    if (!api) {
-      onChange(null);
-      return;
-    }
-
+    if (!element) return;
+    let loader: HTMLScriptElement | undefined;
+    let observer: ResizeObserver | undefined;
     let id: string | undefined;
     let compact: boolean | undefined;
     let generation = 0;
     function render() {
-      if (!element || !api) return;
+      if (!element) return;
+      const api = window.turnstile;
+      if (!api) {
+        onChange(null);
+        return;
+      }
       const narrow = element.clientWidth < 300;
       if (compact === narrow) return;
       compact = narrow;
       const current = ++generation;
-      if (id !== undefined) api.remove(id);
+      if (id !== undefined) {
+        api.remove(id);
+        id = undefined;
+      }
       const update = (token: string | null) => {
         if (current === generation) onChange(token);
       };
@@ -72,25 +74,34 @@ export function TurnstileWidget({ siteKey, onChange }: Props) {
         update(null);
       }
     }
-    render();
-    const observer = new ResizeObserver(render);
-    observer.observe(element);
+    function start() {
+      if (!element) return;
+      render();
+      if (typeof ResizeObserver !== "undefined") {
+        observer = new ResizeObserver(render);
+        observer.observe(element);
+      }
+    }
+    if (window.turnstile) start();
+    else {
+      // Own the failed script element so a retry actually performs another request.
+      loader = document.createElement("script");
+      loader.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      loader.async = true;
+      loader.onload = start;
+      loader.onerror = () => onChange(null);
+      document.head.append(loader);
+    }
     return () => {
       generation++;
-      observer.disconnect();
-      if (id !== undefined) api.remove(id);
+      observer?.disconnect();
+      if (loader) {
+        loader.onload = loader.onerror = null;
+        if (!window.turnstile) loader.remove();
+      }
+      if (id !== undefined) window.turnstile?.remove(id);
     };
-  }, [ready, siteKey, onChange]);
+  }, [siteKey, onChange]);
 
-  return (
-    <>
-      <Script
-        src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-        strategy="afterInteractive"
-        onReady={() => setReady(true)}
-        onError={() => onChange(null)}
-      />
-      <div className="uplink-turnstile" ref={container} />
-    </>
-  );
+  return <div className="uplink-turnstile" ref={container} />;
 }

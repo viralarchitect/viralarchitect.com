@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { uplinkSiteKey } from "@/lib/uplink-config";
 import { POST } from "@/app/api/uplink/route";
 import { sendUplinkMail } from "@/lib/uplink-mail";
 
@@ -13,6 +14,7 @@ const payload = {
 const verified = { success: true, action: "uplink-submit", hostname: "www.viralarchitect.com" };
 const verify = vi.fn();
 beforeEach(() => {
+  vi.stubEnv("UPLINK_CONFIG", undefined);
   vi.stubEnv("TURNSTILE_SECRET_KEY", "test");
   vi.stubEnv("VERCEL_ENV", "production");
   vi.stubGlobal("fetch", verify);
@@ -92,4 +94,21 @@ test("acknowledges normalized mail only after successful delivery", async () => 
     replyTo: "sam@example.com",
     message: "Hello",
   });
+});
+
+test("a deployment uses the complete bundle or fails closed without mixing credentials", async () => {
+  const config = {
+    ...{ GMAIL_USER: "sender@example.com", GMAIL_APP_PASSWORD: "dummy" },
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "bundled",
+    TURNSTILE_SECRET_KEY: "local-test",
+  };
+  vi.stubEnv("UPLINK_CONFIG", JSON.stringify(config));
+  expect(uplinkSiteKey()).toBe("bundled");
+  verify.mockResolvedValueOnce(Response.json(verified));
+  expect((await post()).status).toBe(200);
+  expect(verify.mock.calls[0][1].body.get("secret")).toBe("local-test");
+  vi.stubEnv("UPLINK_CONFIG", "{}");
+  expect(uplinkSiteKey()).toBeUndefined();
+  expect((await post()).status).toBe(503);
+  expect(verify).toHaveBeenCalledTimes(1);
 });

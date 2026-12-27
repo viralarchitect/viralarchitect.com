@@ -3,6 +3,26 @@ import type { StateCode } from "./stateVectors";
 
 const VIEWBOX = 100;
 
+// Keep a 6-unit inset for a 9-unit icon at its 1.3× pulse. The outline,
+// sample points and connector must all be in the same square coordinates.
+export function statePath(code: StateCode): string {
+  const path = STATE_VECTORS[code];
+  const points = parsePolygon(path);
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const centerX = (Math.max(...xs) + Math.min(...xs)) / 2;
+  const centerY = (Math.max(...ys) + Math.min(...ys)) / 2;
+  const scale =
+    (VIEWBOX - 12) / Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  return path.replace(
+    /(-?[\d.]+),(-?[\d.]+)/g,
+    (_, x, y) =>
+      (50 + (Number(x) - centerX) * scale).toFixed(3) +
+      "," +
+      (50 + (Number(y) - centerY) * scale).toFixed(3),
+  );
+}
+
 /**
  * Linear congruential PRNG. Same constants as Numerical Recipes' `ranqd1`.
  * Exported so other animation modules (e.g. NationalMapPhase) reuse the
@@ -75,7 +95,8 @@ export function computeDotPositionsInState(
   cycleSeed: number = 0,
   minDist: number = 0,
 ): DotPosition[] {
-  const polygon = parsePolygon(STATE_VECTORS[stateKey]);
+  // Each island is a separate ring. Do not join disjoint coastlines.
+  const rings = statePath(stateKey).split("M").filter(Boolean).map(parsePolygon);
   const rng = seededRng(strToSeed(stateKey) + cycleSeed * 7919); // 7919 is prime
 
   const dots: DotPosition[] = [];
@@ -87,7 +108,7 @@ export function computeDotPositionsInState(
   while (dots.length < dotCount && attempts < maxAttempts) {
     const cx = rng() * VIEWBOX;
     const cy = rng() * VIEWBOX;
-    if (pointInPolygon([cx, cy], polygon)) {
+    if (rings.some((ring) => pointInPolygon([cx, cy], ring))) {
       const tooClose =
         minDist > 0 &&
         dots.some((d) => {
@@ -102,11 +123,7 @@ export function computeDotPositionsInState(
     attempts++;
   }
 
-  // Fallback: if rejection sampling somehow under-fills, pad with centre points.
-  while (dots.length < dotCount) {
-    dots.push({ id: dots.length, cx: 50, cy: 50 });
-  }
-
+  // If a narrow state fills up, display fewer icons and keep the spacing.
   return dots;
 }
 

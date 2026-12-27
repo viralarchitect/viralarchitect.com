@@ -7,9 +7,6 @@ export function Initialize() {
   return (
     <section className="section hero-section" id="initialize" aria-label="Initialize — hero">
       <div className="hero-grid">
-        <Panel className="emblem-wrap">
-          <EmblemLogo />
-        </Panel>
         <div className="hero-copy">
           <p className="hero-tagline">{PROFILE.name}</p>
           <p className="hero-role">
@@ -71,6 +68,9 @@ export function Initialize() {
             </a>
           </div>
         </div>
+        <Panel className="emblem-wrap">
+          <EmblemLogo />
+        </Panel>
       </div>
     </section>
   );

@@ -10,11 +10,11 @@ Set `CLOUDFLARE_ACCOUNT_ID` in your shell. In the **ViralArchitect.com Agents** 
 | preview            | gmail-app-password-preview     | One stable preview hostname                       |
 | production         | gmail-app-password             | `viralarchitect.com` and `www.viralarchitect.com` |
 
-Run `pwsh -File scripts/setup-uplink.ps1` to update Uplink keys in the local environment. For Vercel, first link this checkout to the viral-architect project. Each invocation replaces the Uplink keys in the selected environment only.
+Run `pwsh -File scripts/setup-uplink.ps1` to update Uplink keys in the local environment. For Vercel, first link this checkout to the viral-architect project. Each Vercel invocation writes a single server-only `UPLINK_CONFIG` JSON value in the selected environment. It takes precedence over the original individual variables so a deployment always reads matching credentials. Remove legacy variables only after verifying the new deployment.
 
 ```powershell
 pwsh -File scripts/setup-uplink.ps1 -Target preview -PreviewHostname your-preview.example.com
 pwsh -File scripts/setup-uplink.ps1 -Target production
 ```
 
-Open the preview through the configured hostname. Redeploy after changing keys because the public site key is embedded at build time. The setup script leaves existing Cloudflare domain lists intact. Review older widgets and remove obsolete hostnames in the dashboard. If environments previously shared credentials, replace those credentials when migrating.
+Open the preview through the configured hostname. Redeploy after changing keys. Only the public site key is passed to the browser. The setup script leaves existing Cloudflare domain lists intact. Review older widgets and remove obsolete hostnames in the dashboard. If environments previously shared credentials, replace those credentials when migrating.

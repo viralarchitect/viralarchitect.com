@@ -11,8 +11,16 @@ import {
   validateUplinkFields,
 } from "@/lib/uplink-validation";
 
-type Status = { kind: "idle" | "sending" | "sent" | "error"; message: string };
+type Status = {
+  kind: "idle" | "sending" | "sent" | "error" | "challenge" | "uncertain";
+  message: string;
+};
 const idle: Status = { kind: "idle", message: "" };
+const uncertain: Status = {
+  kind: "uncertain",
+  message:
+    "Delivery couldn’t be confirmed. Your draft is still here. Resending could deliver a duplicate.",
+};
 
 function ContactForm({ siteKey }: { siteKey: string }) {
   const [status, setStatus] = useState(idle);
@@ -35,7 +43,7 @@ function ContactForm({ siteKey }: { siteKey: string }) {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current) return;
+    if (busy.current || status.kind === "uncertain") return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const result = validateUplinkFields({ ...Object.fromEntries(data), turnstileToken: token });
@@ -50,29 +58,30 @@ function ContactForm({ siteKey }: { siteKey: string }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...result.value, _checksum: data.get("_checksum") }),
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(45000),
       });
       const payload = await response.json().catch(() => null);
       if (response.ok && payload?.ack) {
         form.reset();
         setStatus({ kind: "sent", message: "Message sent. Thanks for getting in touch." });
-      } else {
+      } else if (response.status === 403 || response.status === 503) {
         setStatus({
-          kind: "error",
+          kind: "challenge",
           message:
             response.status === 403
               ? "Please complete the new spam check, then try again."
-              : response.status === 503
-                ? "Verification is unavailable. Please email me directly."
-                : "Your message could not be sent. Please try again or email me directly.",
+              : "We couldn’t verify the last attempt. Retry or email me directly.",
         });
+      } else if (response.status >= 400 && response.status < 500) {
+        setStatus({
+          kind: "error",
+          message: "Your message could not be sent. Check the fields or email me directly.",
+        });
+      } else {
+        setStatus(uncertain);
       }
     } catch {
-      setStatus({
-        kind: "error",
-        message:
-          "Delivery couldn’t be confirmed. Your draft is still here. You can also email me directly.",
-      });
+      setStatus(uncertain);
     } finally {
       busy.current = false;
       retry();
@@ -132,9 +141,20 @@ function ContactForm({ siteKey }: { siteKey: string }) {
       </div>
       <TurnstileWidget siteKey={siteKey} key={attempt} onChange={setToken} />
       <div className="uplink-actions">
-        <button className="execute-btn" type="submit" disabled={!token || sending}>
-          {sending ? "Sending…" : "Send message ↗"}
-        </button>
+        {status.kind === "uncertain" ? (
+          <button
+            key="allow-resend"
+            className="execute-btn"
+            type="button"
+            onClick={() => setStatus(idle)}
+          >
+            Allow resend
+          </button>
+        ) : (
+          <button className="execute-btn" type="submit" disabled={!token || sending}>
+            {sending ? "Sending…" : "Send message ↗"}
+          </button>
+        )}
         {token === null && !sending && (
           <button className="execute-btn" type="button" onClick={retry}>
             Retry spam check
@@ -142,19 +162,19 @@ function ContactForm({ siteKey }: { siteKey: string }) {
         )}
       </div>
       <p className={"form-status " + status.kind} role="status">
-        {status.message ||
-          (token === null
-            ? "Spam check unavailable. Retry or use the email link."
-            : !token
-              ? "Waiting for spam verification. You can also email me directly."
-              : "")}
+        {status.kind === "challenge" && token
+          ? "Spam check complete. Please send your message again."
+          : status.message}
+        {!sending && token === null && " Spam check unavailable. Retry or use the email link."}
+        {status.kind === "idle" &&
+          token === "" &&
+          "Waiting for spam verification. You can also email me directly."}
       </p>
     </form>
   );
 }
 
-export function Uplink() {
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+export function Uplink({ siteKey }: { siteKey?: string }) {
   return (
     <section className="section" id="uplink" aria-labelledby="contact-heading">
       <div className="section-head">

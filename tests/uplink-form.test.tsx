@@ -16,14 +16,12 @@ afterEach(() => {
 });
 
 test("offers direct contact alone if no public key is available", () => {
-  vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "");
   const { container } = render(<Uplink />);
   expect(container.querySelector("form")).toBeNull();
   expect(container.querySelector("a[href^='mailto:']")).toBeTruthy();
 });
 
 test("locks a single submission, retains a failed draft and resets only on success", async () => {
-  vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "test");
   let finish!: (value: Response) => void;
   const request = vi
     .fn()
@@ -34,7 +32,7 @@ test("locks a single submission, retains a failed draft and resets only on succe
     )
     .mockResolvedValueOnce(Response.json({ ack: true }));
   vi.stubGlobal("fetch", request);
-  render(<Uplink />);
+  render(<Uplink siteKey="test" />);
   const draft = screen.getByLabelText<HTMLTextAreaElement>("Message");
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Sam" } });
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sam@example.com" } });
@@ -47,12 +45,14 @@ test("locks a single submission, retains a failed draft and resets only on succe
   expect(draft.readOnly).toBe(true);
   expect(request).toHaveBeenCalledTimes(1);
   finish(Response.json({}, { status: 502 }));
-  await screen.findByText(/could not be sent/);
+  await screen.findByText(/duplicate/);
   expect(draft.readOnly).toBe(false);
   expect(draft.value).toBe("Hello");
-  expect(send.disabled).toBe(true);
+  fireEvent.submit(draft.form!);
+  expect(request).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText("Allow resend"));
   fireEvent.click(screen.getByText("Verify"));
-  fireEvent.click(send);
+  fireEvent.click(screen.getByRole("button", { name: /Send message/ }));
   await screen.findByText(/Message sent/);
   expect(draft.value).toBe("");
 });

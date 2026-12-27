@@ -8,8 +8,6 @@ from pathlib import Path
 
 generator = runpy.run_path(str(Path(__file__).with_name("generate-emblem-svg.py")))
 
-SVG_PATH = Path(__file__).resolve().parents[1] / "public" / "Viral-Architect-Logo.svg"
-
 
 def tiles(root: ET.Element) -> Counter:
     return Counter(
@@ -21,9 +19,12 @@ def tiles(root: ET.Element) -> Counter:
 
 def main() -> None:
     expected = ET.fromstring(generator["build_svg"]())
-    actual = ET.parse(SVG_PATH).getroot()
-    if actual.get("viewBox") != expected.get("viewBox") or tiles(actual) != tiles(expected):
-        sys.exit("Emblem pattern or tile geometry differs from the generator.")
+    for path in generator["OUT_PATHS"]:
+        actual = ET.parse(path).getroot()
+        if actual.get("viewBox") != expected.get("viewBox") or tiles(actual) != tiles(expected):
+            sys.exit(f"Emblem pattern or tile geometry differs from the generator in {path}.")
+        if ET.tostring(actual) != ET.tostring(expected):
+            sys.exit(f"Emblem markup differs from the generator in {path}.")
     print("Verified all tile positions and dimensions", *generator["BRIGHT_PATTERN"], sep="\n")
 
 

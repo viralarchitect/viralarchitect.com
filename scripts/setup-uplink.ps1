@@ -107,10 +107,9 @@ if ($Target -eq 'local') {
 
 Push-Location -LiteralPath $root
 try {
-    foreach ($key in $values.Keys) {
-        $values[$key] | vercel env add $key $Target --yes --force --scope columbia-cloudworks-llc
-        if ($LASTEXITCODE -ne 0) { throw "Failed to update $key in $Target. Check earlier writes before retrying." }
-    }
+    # One write keeps the two credential pairs together even if a deployment starts mid-update.
+    $values | ConvertTo-Json -Compress | vercel env add UPLINK_CONFIG $Target --yes --force --scope columbia-cloudworks-llc
+    if ($LASTEXITCODE -ne 0) { throw "Failed to update UPLINK_CONFIG in $Target." }
     Write-Host "Updated Uplink in $Target. Redeploy that environment to use the new settings."
 } finally {
     Pop-Location

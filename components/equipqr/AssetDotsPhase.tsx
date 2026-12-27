@@ -3,9 +3,8 @@ import { EQUIPMENT_ICONS } from "./equipment";
 
 import { usePhaseTimeline } from "./gsap";
 import type { StateCode } from "./stateVectors";
-import { STATE_VECTORS } from "./stateVectors";
 import type { DotPosition } from "./dotPositions";
-import { strToSeed } from "./dotPositions";
+import { statePath, strToSeed } from "./dotPositions";
 
 interface AssetDotsPhaseProps {
   stateKey: StateCode;
@@ -82,7 +81,7 @@ export default function AssetDotsPhase({ stateKey, dots }: AssetDotsPhaseProps) 
           icon center is inside the polygon, and removing the clip lets each
           icon render fully rather than being masked at the border edge. */}
       <path
-        d={STATE_VECTORS[stateKey]}
+        d={statePath(stateKey)}
         fill="none"
         stroke="hsl(var(--primary))"
         strokeWidth={1.5}

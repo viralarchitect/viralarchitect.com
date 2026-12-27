@@ -54,7 +54,7 @@ export default function HeroAnimation({
   // visible dot in AssetDotsPhase (same rejection-sampling result).
   // ICON_SIZE in AssetDotsPhase is 9 viewBox units; minDist=12 adds a small gap
   // between icons so they never visually overlap at the rendered stage size.
-  // Dot count is 10 — easier to pack non-overlapping icons in small states.
+  // Up to ten icons, depending on the available space.
   const dots = useMemo(
     () => computeDotPositionsInState(stateKey, 10, cycleSeed, 12),
     [stateKey, cycleSeed],

@@ -1,4 +1,4 @@
-import { verifyRobots } from "./verify-robots.mjs";
+import { verifyCrawlFiles, verifyRobots } from "./verify-robots.mjs";
 import assert from "node:assert/strict";
 
 const base = process.argv[2] || "http://127.0.0.1:3001";
@@ -12,25 +12,33 @@ verifyRobots(html, response.headers, production);
 assert.match(html, /name="twitter:card" content="summary_large_image"/);
 assert.match(html, /property="og:image"/);
 assert.doesNotMatch(html, /placehold\.co/);
-const person = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+const person = JSON.parse(
+  html.match(/<script[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/s)[1],
+);
 assert.equal(person["@type"], "Person");
 assert.equal(person.name, "Nicholas King");
 assert.equal(person.jobTitle, "Systems & Reliability Engineer");
 assert.match(html, /href="https:\/\/github.com\/viralarchitect"/);
 assert.match(html, /href="https:\/\/github.com\/Columbia-Cloudworks-LLC"/);
-assert.equal((html.match(/<summary/g) || []).length, 20);
+assert.equal((html.match(/<summary/g) || []).length, 21);
+assert.match(html, /Read the demo features/);
+assert.match(html, /https:\/\/equipqr\.app\/releases/);
 assert.match(html, /mailto:viral\.architect@gmail\.com/);
 assert.match(html, /availability SLO · EquipQR core workflows/);
 assert.match(html, /Data protection &amp; recovery/);
 assert.match(html, /Specification-driven compliance with PowerShell/);
-for (const route of ["robots.txt", "sitemap.xml"]) {
-  const result = await fetch(new URL(route, base));
-  assert.equal(result.status, 200);
-  const body = await result.text();
-  if (production) assert.match(body, /https:\/\/www\.viralarchitect\.com\//);
-  else if (route === "robots.txt") assert.match(body, /Disallow: \/\s*$/);
-  else assert.doesNotMatch(body, /<loc>/);
-}
+const crawl = await Promise.all(
+  ["robots.txt", "sitemap.xml"].map(async (route) => {
+    const result = await fetch(new URL(route, base));
+    assert.equal(result.status, 200);
+    assert.match(
+      result.headers.get("content-type") || "",
+      route === "robots.txt" ? /^text\/plain/ : /xml/,
+    );
+    return result.text();
+  }),
+);
+verifyCrawlFiles(crawl[0], crawl[1], production);
 const og = await fetch(new URL("opengraph-image", base));
 assert.equal(og.status, 200);
 assert.match(og.headers.get("content-type"), /image\/png/);
@@ -38,5 +46,5 @@ const bytes = Buffer.from(await og.arrayBuffer());
 assert.equal(bytes.readUInt32BE(16), 1200);
 assert.equal(bytes.readUInt32BE(20), 630);
 console.log(
-  `Verified ${base}: ${production ? "production" : "preview"} indexing, metadata, content, 20 disclosures, robots, sitemap, 1200x630 social image.`,
+  `Verified ${base}: ${production ? "production" : "preview"} indexing, metadata, content, 21 disclosures, robots, sitemap, 1200x630 social image.`,
 );

@@ -14,3 +14,31 @@ export function verifyRobots(html, headers, production) {
     assert.doesNotMatch(headers.get("x-robots-tag") || "", /noindex|nofollow|none/i);
   }
 }
+
+export function verifyCrawlFiles(robots, sitemap, production) {
+  const entries = robots
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const rules = production
+    ? [
+        "User-Agent: *",
+        "Allow: /",
+        "Disallow: /api/",
+        "Sitemap: https://www.viralarchitect.com/sitemap.xml",
+      ]
+    : ["User-Agent: *", "Disallow: /"];
+  assert.deepEqual(entries, rules, "Unexpected robots directives");
+  const xml = sitemap
+    .replace(/^<\?xml[^>]*\?>/, "")
+    .replace(/>\s+</g, "><")
+    .trim();
+  const root = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+  assert.equal(
+    xml,
+    root +
+      (production ? "<url><loc>https://www.viralarchitect.com/</loc></url>" : "") +
+      "</urlset>",
+    "Unexpected sitemap entries",
+  );
+}

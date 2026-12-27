@@ -266,6 +266,9 @@ h3 {
   padding: 14px max(24px, calc((100vw - 1140px) / 2));
 }
 .nav-mark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   font-family: var(--display);
   font-weight: 700;
   font-size: 16px;
@@ -311,6 +314,11 @@ h3 {
   grid-template-columns: minmax(280px, 420px) 1fr;
   gap: 38px;
   align-items: center;
+}
+@media (min-width: 641px) {
+  .emblem-wrap {
+    order: -1;
+  }
 }
 .emblem-wrap {
   filter: drop-shadow(
@@ -395,6 +403,20 @@ h3 {
 .typed-text {
   display: grid;
 }
+/* Reserve the statement's full height. Reveal the static text if hydration stalls. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .typed-text[data-pending="true"] {
+    animation: wait-for-typing 1s step-end;
+  }
+}
+@keyframes wait-for-typing {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 .typed-text > span {
   grid-area: 1/1;
 }
@@ -468,7 +490,7 @@ h3 {
     box-shadow var(--snap) linear;
   width: 100%;
   min-width: 0;
-  border: 1px solid #34424a;
+  border: 1px solid #697f89;
   padding: 12px;
   background: #080d11;
 }
@@ -478,9 +500,9 @@ h3 {
 }
 .prompt-line input:focus,
 .prompt-line textarea:focus {
-  outline: none;
-  border-bottom-color: var(--accent);
-  box-shadow: 0 1px 0 rgba(var(--accent-rgb), 0.5);
+  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+  outline-offset: 3px;
 }
 .uplink-turnstile {
   max-width: 720px;
@@ -628,6 +650,24 @@ h3 {
   font-size: 12px;
   margin: 24px 0;
 }
+.model-features {
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+.model-features summary {
+  color: var(--accent);
+  cursor: pointer;
+  padding: 12px 0;
+}
+.model-features h4 {
+  margin: 12px 0 4px;
+}
+.model-features ul {
+  padding-left: 20px;
+}
+.model-features li {
+  margin: 6px 0;
+}
 .project-outcomes {
   border-left: 1px solid rgba(var(--accent-rgb), 0.25);
   padding-left: 32px;
@@ -768,6 +808,8 @@ h3 {
   min-height: 1.9em;
   margin-top: 12px;
 }
+.form-status.uncertain,
+.form-status.challenge,
 .form-status.error {
   color: #ffb38a;
 }
@@ -979,6 +1021,9 @@ a:focus-visible {
   gap: 24px;
   flex-wrap: wrap;
 }
+.hero-actions .text-link,
+.contact-email,
+.console-footer a,
 .project-links a,
 .monitoring-heading a {
   display: inline-flex;
@@ -1007,9 +1052,6 @@ a:focus-visible {
   }
 }
 @media (max-width: 640px) {
-  .hero-copy {
-    order: -1;
-  }
   .case-study-grid {
     grid-template-columns: 1fr;
   }

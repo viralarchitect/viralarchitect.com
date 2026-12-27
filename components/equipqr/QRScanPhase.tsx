@@ -7,9 +7,7 @@ interface QRScanPhaseProps {
   onPhaseComplete: () => void;
 }
 
-const VIEWBOX = 320;
-const QR_SIZE = 200;
-const QR_OFFSET = (VIEWBOX - QR_SIZE) / 2; // 60
+import { QR_VIEWBOX as VIEWBOX, QR_SIZE, QR_OFFSET } from "./heroGeometry";
 
 /**
  * Phase 1: The EquipQR brand icon (which was designed to look like a QR code)
@@ -168,7 +166,7 @@ export default function QRScanPhase({ onPhaseComplete }: QRScanPhaseProps) {
         x2={VIEWBOX / 2}
         y2={QR_OFFSET + QR_SIZE}
         stroke="hsl(var(--primary))"
-        strokeWidth={2}
+        strokeWidth={VIEWBOX * 0.015}
         opacity={0}
       />
     </svg>

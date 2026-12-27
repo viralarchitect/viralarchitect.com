@@ -44,7 +44,7 @@ export const FEATURED_WORK = {
     {
       title: "AI-assisted, engineered with guardrails",
       description:
-        "Development is AI-assisted. Every change passes unit tests (Vitest), end-to-end tests (Playwright), automated pull request review, and a preview deployment before reaching production. A public changelog and releases page record what shipped and when.",
+        "Development is AI-assisted. Every change passes unit tests (Vitest), end-to-end tests (Playwright), automated pull request review, and a preview deployment before reaching production. The public releases page records what shipped and when.",
     },
   ],
 } as const;
@@ -276,5 +276,6 @@ export const EXPERIENCE = [
 export const PRODUCT_LINKS = {
   app: "https://equipqr.app",
   status: "https://status.equipqr.app",
+  releases: "https://equipqr.app/releases",
   github: "https://github.com/Columbia-Cloudworks-LLC",
 } as const;

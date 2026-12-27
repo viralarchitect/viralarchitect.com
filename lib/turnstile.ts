@@ -1,3 +1,4 @@
+import { uplinkConfig } from "./uplink-config";
 import { UPLINK_ACTION } from "./uplink-validation";
 
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -5,7 +6,8 @@ const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverif
 export async function verifyTurnstileToken(
   token: string,
 ): Promise<"verified" | "rejected" | "unavailable"> {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
+  const config = uplinkConfig();
+  const secret = config.TURNSTILE_SECRET_KEY;
   if (!secret) return "unavailable";
 
   try {
@@ -36,7 +38,7 @@ export async function verifyTurnstileToken(
           ? [
               process.env.VERCEL_URL,
               process.env.VERCEL_BRANCH_URL,
-              process.env.TURNSTILE_PREVIEW_HOSTNAME,
+              config.TURNSTILE_PREVIEW_HOSTNAME,
             ]
           : ["localhost", "127.0.0.1"];
     if (data.action !== UPLINK_ACTION || !data.hostname || !hosts.includes(data.hostname)) {

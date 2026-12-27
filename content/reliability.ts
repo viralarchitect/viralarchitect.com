@@ -8,7 +8,7 @@ export const RELIABILITY = [
     detail: [
       "EquipQR's SLO covers five core service indicators: authentication, scan-to-record, form submission and read-back, record writes, and equipment images. Platform outages count against the SLO because customers experience them as downtime. Managed-platform availability sets the ceiling, so the target is sized to what the dependency chain can support.",
       "Optional integrations — QuickBooks, Google Maps, Google Workspace, and transactional email — are isolated from the core, so their failure degrades features without taking the app down.",
-      "Support runs outside business hours. Issues within my control are restored within four hours of 5 PM, and customers keep a documented paper workflow as a fallback during any outage.",
+      "I handle support outside business hours. Customers have a documented paper workflow they can use while service is unavailable.",
     ],
   },
   {
@@ -81,7 +81,7 @@ export const AUTOMATION = [
       },
       {
         title: "Verify",
-        text: "Once the service is running, the endpoint becomes non-relevant. Desired state provides a self-validating completion condition.",
+        text: "Once the service is running, the Fixlet no longer applies. This check confirms recovery. A running service with an incorrect startup type falls outside its scope.",
       },
     ],
     impact:

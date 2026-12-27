@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function TypedText({ text, speed = 22 }: { text: string; speed?: number }) {
+  const label = useRef<HTMLSpanElement>(null);
   const [shown, setShown] = useState("");
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (motion.matches) return;
+    // Slow hydration must not erase a statement the visitor is already reading.
+    if (motion.matches || !label.current || getComputedStyle(label.current).opacity !== "0") return;
     let index = 0;
     const timer = setInterval(() => {
       index++;
@@ -25,7 +27,7 @@ export function TypedText({ text, speed = 22 }: { text: string; speed?: number }
   }, [text, speed]);
 
   return (
-    <span className="typed-text">
+    <span ref={label} className="typed-text" data-pending={!shown}>
       <span>
         {text}
         <span aria-hidden="true" className="blink-cursor">
