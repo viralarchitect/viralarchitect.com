@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { UPLINK } from "@/content/profile";
 
 export type UplinkMailInput = {
@@ -7,9 +7,9 @@ export type UplinkMailInput = {
   message: string;
 };
 
-let cachedTransport: nodemailer.Transporter | null = null;
+let cachedTransport: Transporter | null = null;
 
-function mailTransport(): nodemailer.Transporter {
+function mailTransport(): Transporter {
   if (cachedTransport) return cachedTransport;
 
   const user = process.env.GMAIL_USER;
@@ -41,11 +41,6 @@ export async function sendUplinkMail(input: UplinkMailInput): Promise<void> {
     to: UPLINK.deliverTo,
     replyTo,
     subject: `[UPLINK] Transmission from ${callsign}`,
-    text: [
-      input.message,
-      "",
-      `// RETURN FREQ: ${replyTo}`,
-      `// CALLSIGN: ${callsign}`,
-    ].join("\n"),
+    text: [input.message, "", `// RETURN FREQ: ${replyTo}`, `// CALLSIGN: ${callsign}`].join("\n"),
   });
 }

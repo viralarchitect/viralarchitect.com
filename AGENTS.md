@@ -1,7 +1,9 @@
 <!-- BEGIN:nextjs-agent-rules -->
+
 # This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+
 <!-- END:nextjs-agent-rules -->
 
 ## Learned User Preferences
@@ -13,7 +15,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ## Learned Workspace Facts
 
-- Next.js 16.2.9 (Turbopack) single-page portfolio with a retro console/telemetry theme.
+- Next.js 16.5.3 (Turbopack) single-page portfolio with a retro console/telemetry theme.
 - Site copy and URLs (including `SOCIAL_LINKS`) live in `content/profile.ts`; static assets live in `public/`.
 - Hero section is `components/sections/Initialize.tsx`; prefer profile data over hardcoded JSX for editable copy and link targets.
 - Cloudflare is tied to the personal account `viral.architect@gmail.com` (account ID `b38e5d6536f4208b8eff37a85180058e`). API token lives in 1Password vault **ViralArchitect.com Agents** (`phqzta7t7exkddtreg5o35jdxy`), item **cloudflare-write** (`cpa7fdjbmdezsvoj2nunq2zzpq`) — fields `credential` or `CLOUDFLARE_API_TOKEN`. Load via `scripts/cloudflare-env.ps1` or `op run --env-file=scripts/cloudflare.op.env -- <command>`. Never commit plaintext tokens.
