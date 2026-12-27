@@ -20,7 +20,6 @@ export default async function Image() {
       }}
     >
       {/* A source-owned SVG embedded in the generated social PNG; no remote image dependency. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={`data:image/svg+xml;base64,${logo.toString("base64")}`}
         alt=""
