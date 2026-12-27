@@ -40,7 +40,8 @@ export function uplinkConfig(): UplinkConfig {
 
 export function uplinkSiteKey() {
   const config = uplinkConfig();
-  return config.TURNSTILE_SECRET_KEY && config.GMAIL_USER && config.GMAIL_APP_PASSWORD
+  const storage = process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID;
+  return storage && config.TURNSTILE_SECRET_KEY && config.GMAIL_USER && config.GMAIL_APP_PASSWORD
     ? config.NEXT_PUBLIC_TURNSTILE_SITE_KEY
     : undefined;
 }

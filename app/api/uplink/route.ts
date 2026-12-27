@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { validateUplinkFields } from "@/lib/uplink-validation";
 import { verifyTurnstileToken } from "@/lib/turnstile";
-import { sendUplinkMail } from "@/lib/uplink-mail";
+import { deliverUplink } from "@/lib/uplink-delivery";
 
 function jsonError(status: number, error: string) {
   return NextResponse.json({ error }, { status });
@@ -9,6 +9,7 @@ function jsonError(status: number, error: string) {
 
 // Covers the field limits even if every character is JSON-escaped.
 const MAX_BYTES = 48 * 1024;
+const submissionId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 export async function POST(req: Request) {
   if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
@@ -41,6 +42,8 @@ export async function POST(req: Request) {
 
   const result = validateUplinkFields(body);
   if ("error" in result) return jsonError(400, result.error);
+  const id = req.headers.get("Idempotency-Key")?.toLowerCase();
+  if (!id || !submissionId.test(id)) return jsonError(400, "Invalid submission ID.");
   const { callsign, freq, msg, turnstileToken } = result.value;
   const verification = await verifyTurnstileToken(turnstileToken);
   if (verification === "unavailable") {
@@ -50,10 +53,20 @@ export async function POST(req: Request) {
   if (verification !== "verified") return jsonError(403, "Please repeat the spam check.");
 
   try {
-    await sendUplinkMail({ callsign, replyTo: freq, message: msg });
+    const state = await deliverUplink(id, { callsign, replyTo: freq, message: msg });
+    switch (state) {
+      case "sent":
+        return NextResponse.json({ ack: true });
+      case "sending":
+        return NextResponse.json({ state }, { status: 202 });
+      case "unknown":
+      case "conflict":
+        return NextResponse.json({ state }, { status: 409 });
+      case "retryable":
+        return NextResponse.json({ state }, { status: 502 });
+    }
   } catch {
-    console.error("Uplink mail delivery failed");
-    return jsonError(502, "Mail delivery failed. Please email me directly.");
+    console.error("Uplink delivery records unavailable");
+    return NextResponse.json({ state: "unavailable" }, { status: 503 });
   }
-  return NextResponse.json({ ack: true });
 }
