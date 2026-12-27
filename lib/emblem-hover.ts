@@ -1,4 +1,3 @@
-const BRIGHT_USE_IDS = new Set(["A", "V", "V Bottom / A Top"]);
 const DIM_SQUARE_CLASS = "dim-square";
 const BRIGHT_SQUARE_CLASS = "bright-square";
 const TENDRIL_CLASS = "dim-square-tendril";
@@ -24,15 +23,6 @@ const NEIGHBOR_DIRS: ReadonlyArray<readonly [number, number]> = [
   [-1, -1],
 ];
 
-type SvgElement = SVGElement & {
-  dataset: DOMStringMap & {
-    defaultOpacity?: string;
-    defaultFill?: string;
-    gridCol?: string;
-    gridRow?: string;
-  };
-};
-
 type GridCell = {
   col: number;
   row: number;
@@ -45,8 +35,6 @@ type WaveNode = {
   col: number;
   row: number;
   intensity: number;
-  parentCol: number;
-  parentRow: number;
 };
 
 type TendrilWave = {
@@ -69,54 +57,6 @@ function parseOpacity(value: string | null | undefined): number {
   return Number.isFinite(parsed) ? parsed : 1;
 }
 
-function getElementOpacity(el: SvgElement): number {
-  const attr = el.getAttribute("opacity");
-  if (attr) return parseOpacity(attr);
-  return parseOpacity(el.style.opacity);
-}
-
-function parseHexColor(hex: string): { r: number; g: number; b: number } | null {
-  const normalized = hex.replace("#", "");
-  if (normalized.length === 3) {
-    return {
-      r: Number.parseInt(normalized[0] + normalized[0], 16),
-      g: Number.parseInt(normalized[1] + normalized[1], 16),
-      b: Number.parseInt(normalized[2] + normalized[2], 16),
-    };
-  }
-  if (normalized.length === 6) {
-    return {
-      r: Number.parseInt(normalized.slice(0, 2), 16),
-      g: Number.parseInt(normalized.slice(2, 4), 16),
-      b: Number.parseInt(normalized.slice(4, 6), 16),
-    };
-  }
-  return null;
-}
-
-function relativeLuminance(r: number, g: number, b: number): number {
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-}
-
-function isDimFill(fill: string | null): boolean {
-  if (!fill || fill === "none" || fill === "transparent") return true;
-  if (fill.startsWith("#")) {
-    const rgb = parseHexColor(fill);
-    if (!rgb) return true;
-    if (rgb.b > rgb.g && rgb.b > rgb.r) return relativeLuminance(rgb.r, rgb.g, rgb.b) < 0.35;
-    return relativeLuminance(rgb.r, rgb.g, rgb.b) < 0.45;
-  }
-  const rgbMatch = fill.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
-  if (rgbMatch) {
-    const r = Number(rgbMatch[1]);
-    const g = Number(rgbMatch[2]);
-    const b = Number(rgbMatch[3]);
-    if (b > g && b > r) return relativeLuminance(r, g, b) < 0.35;
-    return relativeLuminance(r, g, b) < 0.45;
-  }
-  return true;
-}
-
 function cellKey(col: number, row: number): string {
   return `${col},${row}`;
 }
@@ -127,17 +67,11 @@ function parseCellKey(key: string): [number, number] {
 }
 
 function gridCoord(x: number, y: number): [number, number] {
-  return [
-    Math.round((x - GRID_ORIGIN_X) / PITCH),
-    Math.round((y - GRID_ORIGIN_Y) / PITCH),
-  ];
+  return [Math.round((x - GRID_ORIGIN_X) / PITCH), Math.round((y - GRID_ORIGIN_Y) / PITCH)];
 }
 
 function cellCenter(col: number, row: number): [number, number] {
-  return [
-    GRID_ORIGIN_X + col * PITCH + SQUARE / 2,
-    GRID_ORIGIN_Y + row * PITCH + SQUARE / 2,
-  ];
+  return [GRID_ORIGIN_X + col * PITCH + SQUARE / 2, GRID_ORIGIN_Y + row * PITCH + SQUARE / 2];
 }
 
 function distanceFromCenter(col: number, row: number): number {
@@ -145,29 +79,14 @@ function distanceFromCenter(col: number, row: number): number {
   return Math.hypot(cx - CANVAS_CENTER_X, cy - CANVAS_CENTER_Y);
 }
 
-function markBright(el: SvgElement): void {
-  el.classList.add(BRIGHT_SQUARE_CLASS);
-}
-
-function markDim(el: SvgElement): void {
-  el.classList.add(DIM_SQUARE_CLASS);
-  el.dataset.defaultOpacity = String(getElementOpacity(el));
-  const fill = el.getAttribute("fill");
-  if (fill) el.dataset.defaultFill = fill;
-}
-
 function indexRect(rect: SVGRectElement): [number, number] {
   const x = Number.parseFloat(rect.getAttribute("x") ?? "0");
   const y = Number.parseFloat(rect.getAttribute("y") ?? "0");
-  const [col, row] = gridCoord(x, y);
-  rect.dataset.gridCol = String(col);
-  rect.dataset.gridRow = String(row);
-  return [col, row];
+  return gridCoord(x, y);
 }
 
 function buildGrid(svg: SVGSVGElement): {
   dimGrid: Map<string, GridCell>;
-  brightKeys: Set<string>;
   spawnSeeds: Array<[number, number]>;
 } {
   const dimGrid = new Map<string, GridCell>();
@@ -190,8 +109,8 @@ function buildGrid(svg: SVGSVGElement): {
       col,
       row,
       el: rect,
-      baseOpacity: parseOpacity(rect.dataset.defaultOpacity ?? rect.getAttribute("opacity")),
-      baseFill: rect.dataset.defaultFill ?? rect.getAttribute("fill") ?? "#126894",
+      baseOpacity: parseOpacity(rect.getAttribute("opacity")),
+      baseFill: rect.getAttribute("fill") ?? "#126894",
     });
   });
 
@@ -211,48 +130,7 @@ function buildGrid(svg: SVGSVGElement): {
     spawnSeeds.push([CENTER_COL, CENTER_ROW - 1], [CENTER_COL, CENTER_ROW + 1]);
   }
 
-  return { dimGrid, brightKeys, spawnSeeds };
-}
-
-/** Classify SVG squares by opacity/fill; respects pre-tagged rects from generated SVG. */
-export function classifyEmblemSquares(svg: SVGSVGElement): void {
-  svg.querySelectorAll<SVGRectElement>("rect").forEach((rect) => {
-    if (rect.getAttribute("fill") === "#050705") return;
-
-    if (rect.classList.contains(DIM_SQUARE_CLASS)) {
-      if (!rect.dataset.defaultOpacity) {
-        rect.dataset.defaultOpacity = String(getElementOpacity(rect));
-      }
-      if (!rect.dataset.defaultFill) {
-        const fill = rect.getAttribute("fill");
-        if (fill) rect.dataset.defaultFill = fill;
-      }
-      return;
-    }
-    if (rect.classList.contains(BRIGHT_SQUARE_CLASS)) return;
-
-    const opacity = getElementOpacity(rect);
-    const fill = rect.getAttribute("fill");
-    if (opacity >= 0.85 && !isDimFill(fill)) {
-      markBright(rect);
-      return;
-    }
-    markDim(rect);
-  });
-
-  svg.querySelectorAll<SVGUseElement>("use").forEach((use) => {
-    if (BRIGHT_USE_IDS.has(use.id)) {
-      markBright(use);
-      return;
-    }
-
-    const opacity = getElementOpacity(use);
-    const isBackgroundLayer = use.id.startsWith("Layer") || /block/i.test(use.id);
-
-    if (isBackgroundLayer || opacity < 0.95) {
-      markDim(use);
-    }
-  });
+  return { dimGrid, spawnSeeds };
 }
 
 function branchCount(): number {
@@ -262,11 +140,10 @@ function branchCount(): number {
   return 3;
 }
 
-function createWave(seed: [number, number], parent: [number, number]): TendrilWave {
+function createWave(seed: [number, number]): TendrilWave {
   const [col, row] = seed;
-  const [parentCol, parentRow] = parent;
   return {
-    frontier: [{ col, row, intensity: 0.95, parentCol, parentRow }],
+    frontier: [{ col, row, intensity: 0.95 }],
     visited: new Set([cellKey(col, row)]),
     age: 0,
   };
@@ -316,8 +193,6 @@ function expandWave(
         col: candidate.col,
         row: candidate.row,
         intensity,
-        parentCol: node.col,
-        parentRow: node.row,
       });
     }
   }
@@ -398,12 +273,11 @@ export function attachEmblemHover(container: HTMLElement, svg: SVGSVGElement): (
       const [x2, y2] = cellCenter(seed[0], seed[1]);
       segments.push({ x1, y1, x2, y2, intensity: 0.95 });
       glowMap.set(cellKey(seed[0], seed[1]), 0.95);
-      waves.push(createWave(seed, parent));
+      waves.push(createWave(seed));
       lastSpawnAt = now;
     }
 
     for (const wave of waves) {
-      if (wave.frontier.length === 0 || wave.age > 14) continue;
       expandWave(wave, dimGrid, segments, glowMap);
     }
 
@@ -423,7 +297,7 @@ export function attachEmblemHover(container: HTMLElement, svg: SVGSVGElement): (
     waves.splice(
       0,
       waves.length,
-      ...waves.filter((wave) => wave.frontier.length > 0 && wave.age <= 16),
+      ...waves.filter((wave) => wave.frontier.length > 0 && wave.age < 15),
     );
 
     applyGlows(glowMap, dimGrid);
@@ -439,30 +313,56 @@ export function attachEmblemHover(container: HTMLElement, svg: SVGSVGElement): (
     restoreAll();
   };
 
-  const startHover = (): void => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let visible = typeof IntersectionObserver === "undefined";
+  let hovered = container.matches(":hover");
+  let focused = container.matches(":focus-within");
+  const syncHover = (): void => {
+    if ((!hovered && !focused) || motion.matches || document.hidden || !visible) {
+      if (tickId !== null) stopHover();
+      return;
+    }
+    if (tickId !== null) return;
     container.classList.add("is-hovering");
     lastSpawnAt = 0;
     tick(performance.now());
     tickId = window.setInterval(() => tick(performance.now()), 70);
   };
 
-  const onFocusOut = (event: FocusEvent): void => {
-    if (container.contains(event.relatedTarget as Node)) return;
-    stopHover();
+  const onPointer = (event: MouseEvent): void => {
+    hovered = event.type === "mouseenter";
+    syncHover();
+  };
+  const onFocus = (event: FocusEvent): void => {
+    focused = event.type === "focusin";
+    syncHover();
   };
 
-  container.addEventListener("mouseenter", startHover);
-  container.addEventListener("mouseleave", stopHover);
-  container.addEventListener("focusin", startHover);
-  container.addEventListener("focusout", onFocusOut);
+  const observer =
+    typeof IntersectionObserver === "undefined"
+      ? undefined
+      : new IntersectionObserver(([entry]) => {
+          visible = entry.isIntersecting;
+          syncHover();
+        });
+  observer?.observe(container);
+  container.addEventListener("mouseenter", onPointer);
+  container.addEventListener("mouseleave", onPointer);
+  container.addEventListener("focusin", onFocus);
+  container.addEventListener("focusout", onFocus);
+  motion.addEventListener("change", syncHover);
+  document.addEventListener("visibilitychange", syncHover);
+  syncHover();
 
   return () => {
     stopHover();
+    observer?.disconnect();
     trailLayer.remove();
-    container.removeEventListener("mouseenter", startHover);
-    container.removeEventListener("mouseleave", stopHover);
-    container.removeEventListener("focusin", startHover);
-    container.removeEventListener("focusout", onFocusOut);
+    container.removeEventListener("mouseenter", onPointer);
+    container.removeEventListener("mouseleave", onPointer);
+    container.removeEventListener("focusin", onFocus);
+    container.removeEventListener("focusout", onFocus);
+    motion.removeEventListener("change", syncHover);
+    document.removeEventListener("visibilitychange", syncHover);
   };
 }

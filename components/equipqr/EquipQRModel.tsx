@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
-import { loadAnimation } from "./loadAnimation";
+import { loadAnimation, type PlaybackProps } from "./loadAnimation";
 import "./equipqr.css";
 
 export function EquipQRModel() {
@@ -12,7 +12,7 @@ export function EquipQRModel() {
   const [visible, setVisible] = useState(false);
   const [foreground, setForeground] = useState(true);
   const [paused, setPaused] = useState(false);
-  const [Animation, setAnimation] = useState<ComponentType | null>(null);
+  const [Animation, setAnimation] = useState<ComponentType<PlaybackProps> | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export function EquipQRModel() {
   }, []);
 
   useEffect(() => {
-    if (!near || reduced || paused || failed) return;
+    if (!near || reduced || Animation || failed) return;
     let cancelled = false;
     loadAnimation()
       .then((component) => {
@@ -49,19 +49,18 @@ export function EquipQRModel() {
     return () => {
       cancelled = true;
     };
-  }, [near, reduced, paused, failed]);
+  }, [near, reduced, Animation, failed]);
 
-  const running = visible && foreground && !reduced && !paused && Animation;
+  const active = !reduced && Animation && ((visible && foreground) || paused);
   return (
     <figure className="equipqr-model" ref={region} aria-label="EquipQR product demonstration">
       <figcaption className="eq-model-heading">
         <span>EQUIPQR / SYSTEM MODEL</span>
-        {!reduced && !failed && (
+        {!reduced && Animation && (
           <button
             type="button"
             className="eq-motion-toggle"
             onClick={() => setPaused((value) => !value)}
-            aria-pressed={paused}
           >
             {paused ? "Play animation" : "Pause animation"}
           </button>
@@ -75,10 +74,10 @@ export function EquipQRModel() {
       <div
         className="equipqr-stage"
         aria-hidden="true"
-        data-playback={running ? "running" : "static"}
+        data-playback={active ? (paused ? "paused" : "running") : "static"}
       >
-        {running ? (
-          <Animation />
+        {active && Animation ? (
+          <Animation paused={paused} />
         ) : (
           // A native SVG image keeps the full map data out of the initial JavaScript bundle.
           // eslint-disable-next-line @next/next/no-img-element

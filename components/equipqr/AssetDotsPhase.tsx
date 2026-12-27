@@ -1,10 +1,10 @@
 import { useRef } from "react";
+import { EQUIPMENT_ICONS } from "./equipment";
 
-import { gsap, useGSAP } from "./gsap";
+import { usePhaseTimeline } from "./gsap";
 import type { StateCode } from "./stateVectors";
-import { STATE_VECTORS } from "./stateVectors";
 import type { DotPosition } from "./dotPositions";
-import { strToSeed } from "./dotPositions";
+import { statePath, strToSeed } from "./dotPositions";
 
 interface AssetDotsPhaseProps {
   stateKey: StateCode;
@@ -12,26 +12,10 @@ interface AssetDotsPhaseProps {
    *  so positions are guaranteed inside the state polygon and the parent's
    *  chosen-dot pick lines up with a visible dot. */
   dots: DotPosition[];
+  selected?: number;
 }
 
 const VIEWBOX = 100;
-
-// Equipment vectors served from /public/images/equipment. The space in the crane
-// variant's filename must be percent-encoded for safe use as an SVG image href.
-const EQUIPMENT_ICONS = [
-  "/equipqr/equipment/barrier-svgrepo-com.svg",
-  "/equipqr/equipment/bulldozer-svgrepo-com.svg",
-  "/equipqr/equipment/concrete-mixer-concrete-svgrepo-com.svg",
-  "/equipqr/equipment/cone-svgrepo-com.svg",
-  "/equipqr/equipment/crane-svgrepo-com%20(1).svg",
-  "/equipqr/equipment/crane-svgrepo-com.svg",
-  "/equipqr/equipment/driller-maintenance-svgrepo-com.svg",
-  "/equipqr/equipment/excavator-svgrepo-com.svg",
-  "/equipqr/equipment/forklift-svgrepo-com.svg",
-  "/equipqr/equipment/tractor-svgrepo-com.svg",
-  "/equipqr/equipment/trolley-wheelbarrow-svgrepo-com.svg",
-  "/equipqr/equipment/truck-pickup-svgrepo-com.svg",
-] as const;
 
 // Icon size in viewBox units. Slightly larger than the former dot diameter (5)
 // so the silhouettes are legible at the animation stage's small rendered size.
@@ -50,11 +34,11 @@ function iconForDot(stateKey: StateCode, dotId: number): string {
   ];
 }
 
-export default function AssetDotsPhase({ stateKey, dots }: AssetDotsPhaseProps) {
+export default function AssetDotsPhase({ stateKey, dots, selected }: AssetDotsPhaseProps) {
   const containerRef = useRef<SVGSVGElement>(null);
 
-  useGSAP(
-    () => {
+  usePhaseTimeline(
+    (tl) => {
       const icons = containerRef.current?.querySelectorAll("image.asset-icon");
       if (!icons?.length) return;
 
@@ -62,7 +46,6 @@ export default function AssetDotsPhase({ stateKey, dots }: AssetDotsPhaseProps) 
       // every icon has finished its entrance. Running both as independent tweens
       // caused the pulse to capture a mid-entrance scale as its yoyo floor,
       // making icons periodically collapse toward zero.
-      const tl = gsap.timeline();
 
       tl.from(icons, {
         scale: 0,
@@ -99,7 +82,7 @@ export default function AssetDotsPhase({ stateKey, dots }: AssetDotsPhaseProps) 
           icon center is inside the polygon, and removing the clip lets each
           icon render fully rather than being masked at the border edge. */}
       <path
-        d={STATE_VECTORS[stateKey]}
+        d={statePath(stateKey)}
         fill="none"
         stroke="hsl(var(--primary))"
         strokeWidth={1.5}
@@ -108,6 +91,17 @@ export default function AssetDotsPhase({ stateKey, dots }: AssetDotsPhaseProps) 
         opacity={0.6}
       />
 
+      {selected !== undefined && dots[selected] && (
+        <circle
+          className="eq-selected"
+          cx={dots[selected].cx}
+          cy={dots[selected].cy}
+          r="6.5"
+          stroke="var(--accent)"
+          fill="none"
+          strokeWidth="1"
+        />
+      )}
       {/* Equipment icons — painted after the outline so they sit on top of it. */}
       <g>
         {dots.map((dot) => (

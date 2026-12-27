@@ -1,58 +1,59 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { randHex } from "@/lib/format";
-import {
-  validateUplinkFields,
-  uplinkFieldErrorMessage,
-  type UplinkPayload,
-} from "@/lib/uplink-validation";
-import { clientIpFromHeaders, verifyTurnstileToken } from "@/lib/turnstile";
+import { NextResponse } from "next/server";
+import { validateUplinkFields } from "@/lib/uplink-validation";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 import { sendUplinkMail } from "@/lib/uplink-mail";
 
-function jsonError(status: number, message: string) {
-  return NextResponse.json({ error: message }, { status });
+function jsonError(status: number, error: string) {
+  return NextResponse.json({ error }, { status });
 }
 
-export async function POST(req: NextRequest) {
-  let body: Partial<UplinkPayload>;
+// Covers the field limits even if every character is JSON-escaped.
+const MAX_BYTES = 48 * 1024;
+
+export async function POST(req: Request) {
+  if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    return jsonError(415, "Expected a JSON request.");
+  }
+  const tooLarge = () => jsonError(413, "Message too large.");
+  if (Number(req.headers.get("content-length")) > MAX_BYTES) return tooLarge();
+  if (!req.body) return jsonError(400, "Empty request.");
+
+  let body: unknown;
   try {
-    body = (await req.json()) as Partial<UplinkPayload>;
+    const reader = req.body.getReader();
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    let bytes = 0;
+    let text = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > MAX_BYTES) {
+        void reader.cancel().catch(() => {});
+        return tooLarge();
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    body = JSON.parse(text + decoder.decode());
   } catch {
-    return jsonError(400, "ERROR :: PAYLOAD UNREADABLE");
+    return jsonError(400, "Invalid JSON.");
   }
 
-  const checksum = String(body._checksum ?? "");
-  if (checksum.length > 0) {
-    return jsonError(400, "ERROR :: TRANSMISSION REJECTED");
+  const result = validateUplinkFields(body);
+  if ("error" in result) return jsonError(400, result.error);
+  const { callsign, freq, msg, turnstileToken } = result.value;
+  const verification = await verifyTurnstileToken(turnstileToken);
+  if (verification === "unavailable") {
+    console.error("Uplink verification service unavailable");
+    return jsonError(503, "Verification unavailable. Please email me directly.");
   }
-
-  const fieldError = validateUplinkFields(body);
-  if (fieldError) {
-    return jsonError(400, uplinkFieldErrorMessage(fieldError));
-  }
-
-  const callsign = String(body.callsign).trim();
-  const freq = String(body.freq).trim();
-  const msg = String(body.msg).trim();
-  const turnstileToken = String(body.turnstileToken).trim();
-
-  const verify = await verifyTurnstileToken(
-    turnstileToken,
-    clientIpFromHeaders(req.headers),
-  );
-  if (!verify.ok) {
-    return jsonError(403, "ERROR :: BOT CHECK FAILED — RETRY CHALLENGE");
-  }
+  if (verification !== "verified") return jsonError(403, "Please repeat the spam check.");
 
   try {
-    await sendUplinkMail({
-      callsign,
-      replyTo: freq,
-      message: msg,
-    });
+    await sendUplinkMail({ callsign, replyTo: freq, message: msg });
   } catch {
-    return jsonError(502, "ERROR :: RELAY FAILURE — CHANNEL BUSY");
+    console.error("Uplink mail delivery failed");
+    return jsonError(502, "Mail delivery failed. Please email me directly.");
   }
-
-  const ack = randHex(4);
-  return NextResponse.json({ ack });
+  return NextResponse.json({ ack: true });
 }

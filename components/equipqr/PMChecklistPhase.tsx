@@ -1,6 +1,6 @@
-import { useRef, useState, useEffect, useMemo } from "react";
+import { useRef, useState, useMemo } from "react";
 
-import { gsap, useGSAP } from "./gsap";
+import { usePhaseTimeline } from "./gsap";
 import { Check } from "lucide-react";
 import { PM_CHECKLIST_SECTIONS, ALL_PM_ITEMS, EXPORT_TARGETS } from "./pmChecklistData";
 
@@ -33,7 +33,7 @@ const PANEL_GAP = 1; // % of stage between map edge and checklist box
  * Layout:
  *   - Full-stage SVG carries the connector line that originates exactly at
  *     the chosen dot's stage-level position (dotStageX%, dotStageY%).
- *   - Checklist panel is ALWAYS vertically centered in its half of the stage
+ *   - Checklist panel is centered beside the map or below it on narrow stages
  *     so the button is always in view regardless of the dot's Y position.
  *   - Export button is always rendered; it becomes fully opaque only after
  *     the last checklist item is checked.
@@ -59,27 +59,8 @@ export default function PMChecklistPhase({
 
   const isLastItemChecked = checkedItems.size >= ALL_PM_ITEMS.length;
 
-  // Sequential checkmarks via setTimeout — React state drives the check marks.
-  useEffect(() => {
-    const timers: ReturnType<typeof setTimeout>[] = [];
-
-    ALL_PM_ITEMS.forEach((item, i) => {
-      timers.push(
-        setTimeout(
-          () => setCheckedItems((prev) => new Set([...prev, item.id])),
-          // 1.1 s to let line + box expand; then stagger checks
-          1100 + i * ITEM_CHECK_INTERVAL * 1000,
-        ),
-      );
-    });
-
-    return () => timers.forEach(clearTimeout);
-  }, []);
-
-  useGSAP(
-    () => {
-      const tl = gsap.timeline();
-
+  usePhaseTimeline(
+    (tl) => {
       // 5b: line grows FROM the dot outward toward the checklist panel.
       const farEdge = slideDirection === "left" ? "98%" : "2%";
       tl.fromTo(
@@ -96,15 +77,19 @@ export default function PMChecklistPhase({
         "-=0.1",
       );
 
-      // 5f: button press simulation after all checks complete
-      const allChecksMs = 1100 + ALL_PM_ITEMS.length * ITEM_CHECK_INTERVAL * 1000;
-      const buttonPressDelay = allChecksMs / 1000 + 0.5;
+      ALL_PM_ITEMS.forEach((item, i) => {
+        tl.call(
+          () => setCheckedItems((prev) => new Set([...prev, item.id])),
+          [],
+          1.1 + i * ITEM_CHECK_INTERVAL,
+        );
+      });
 
       tl.to(btnRef.current, {
         scale: 0.94,
         duration: 0.12,
         ease: "power1.in",
-        delay: buttonPressDelay,
+        delay: 1.6,
       });
       tl.to(btnRef.current, { scale: 1, duration: 0.12, ease: "power1.out" });
 
@@ -148,7 +133,7 @@ export default function PMChecklistPhase({
         />
       </svg>
 
-      {/* Checklist panel — always vertically centered so the button is always visible */}
+      {/* The narrow layout stacks this below the selected equipment. */}
       <div
         className="eq-checklist-slot"
         style={{

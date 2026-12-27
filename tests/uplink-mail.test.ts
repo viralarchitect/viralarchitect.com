@@ -10,6 +10,7 @@ afterEach(() => {
 });
 
 test("Uplink sends to the site owner and uses the visitor address only for replies", async () => {
+  vi.stubEnv("UPLINK_CONFIG", undefined);
   vi.stubEnv("GMAIL_USER", "sender@example.test");
   vi.stubEnv("GMAIL_APP_PASSWORD", "test-only");
 

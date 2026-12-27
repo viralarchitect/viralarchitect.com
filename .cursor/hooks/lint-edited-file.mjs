@@ -188,7 +188,9 @@ if (/\.md$/i.test(filePath)) {
 if (/\.(ts|tsx|js|jsx|mjs|cjs|css|json|md|yaml|yml|html)$/i.test(filePath)) {
   const prettier = runBin("prettier", ["--check", absPath]);
   if (prettier.exitCode !== 0) {
-    failures.push(`Prettier\n${prettier.output || `Prettier exited with code ${prettier.exitCode}.`}`);
+    failures.push(
+      `Prettier\n${prettier.output || `Prettier exited with code ${prettier.exitCode}.`}`,
+    );
   }
 }
 

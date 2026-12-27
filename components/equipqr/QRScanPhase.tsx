@@ -1,15 +1,13 @@
 import { useRef } from "react";
 
-import { gsap, useGSAP } from "./gsap";
+import { usePhaseTimeline } from "./gsap";
 
 interface QRScanPhaseProps {
   /** Called when Phase 2 (scaleX flatten) completes */
   onPhaseComplete: () => void;
 }
 
-const VIEWBOX = 320;
-const QR_SIZE = 200;
-const QR_OFFSET = (VIEWBOX - QR_SIZE) / 2; // 60
+import { QR_VIEWBOX as VIEWBOX, QR_SIZE, QR_OFFSET } from "./heroGeometry";
 
 /**
  * Phase 1: The EquipQR brand icon (which was designed to look like a QR code)
@@ -28,10 +26,8 @@ export default function QRScanPhase({ onPhaseComplete }: QRScanPhaseProps) {
   const qrGroupRef = useRef<SVGGElement>(null);
   const lineRef = useRef<SVGLineElement>(null);
 
-  useGSAP(
-    () => {
-      const tl = gsap.timeline();
-
+  usePhaseTimeline(
+    (tl) => {
       // Phase 1: scanline sweeps top → bottom across the icon
       tl.to(scanlineRef.current, {
         attr: { y: QR_OFFSET + QR_SIZE - 8 },
@@ -170,7 +166,7 @@ export default function QRScanPhase({ onPhaseComplete }: QRScanPhaseProps) {
         x2={VIEWBOX / 2}
         y2={QR_OFFSET + QR_SIZE}
         stroke="hsl(var(--primary))"
-        strokeWidth={2}
+        strokeWidth={VIEWBOX * 0.015}
         opacity={0}
       />
     </svg>

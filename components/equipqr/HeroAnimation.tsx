@@ -1,9 +1,10 @@
-import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { useState, useRef, useCallback, useLayoutEffect, useMemo } from "react";
 import { ALL_STATE_CODES } from "./stateVectors";
 import type { StateCode } from "./stateVectors";
 import { computeDotPositionsInState, chosenDotIndex, strToSeed } from "./dotPositions";
 
-import type { AnimationPhases } from "./loadAnimation";
+import { PlaybackPaused } from "./gsap";
+import type { AnimationPhases, PlaybackProps } from "./loadAnimation";
 
 type AnimPhase =
   | "qr"
@@ -20,7 +21,10 @@ function pickNextState(prev: StateCode | null): StateCode {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-export default function HeroAnimation({ phases }: { phases: AnimationPhases }) {
+export default function HeroAnimation({
+  phases,
+  paused = false,
+}: { phases: AnimationPhases } & PlaybackProps) {
   const { QRScanPhase, StateMorphPhase, AssetDotsPhase, NationalMapPhase, PMChecklistPhase } =
     phases;
 
@@ -31,7 +35,8 @@ export default function HeroAnimation({ phases }: { phases: AnimationPhases }) {
   const [phase, setPhase] = useState<AnimPhase>("qr");
   const [stateKey, setStateKey] = useState<StateCode>(() => pickNextState(null));
   const prevStateRef = useRef<StateCode>(stateKey);
-  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sequence = useRef<HTMLDivElement>(null);
+  const delay = useRef({ step: "", remaining: 0 });
   const [opacity, setOpacity] = useState(1);
 
   // Cycle seed — re-randomizes dot positions per loop. Read at render time so
@@ -49,7 +54,7 @@ export default function HeroAnimation({ phases }: { phases: AnimationPhases }) {
   // visible dot in AssetDotsPhase (same rejection-sampling result).
   // ICON_SIZE in AssetDotsPhase is 9 viewBox units; minDist=12 adds a small gap
   // between icons so they never visually overlap at the rendered stage size.
-  // Dot count is 10 — easier to pack non-overlapping icons in small states.
+  // Up to ten icons, depending on the available space.
   const dots = useMemo(
     () => computeDotPositionsInState(stateKey, 10, cycleSeed, 12),
     [stateKey, cycleSeed],
@@ -99,117 +104,96 @@ export default function HeroAnimation({ phases }: { phases: AnimationPhases }) {
     setPhase("dots");
   }, []);
 
-  const restartCycleAfterFade = useCallback(() => {
-    setOpacity(0);
-    holdTimerRef.current = setTimeout(() => {
-      setCycleSeed((current) => current + 1);
-      const next = pickNextState(prevStateRef.current);
-      prevStateRef.current = next;
-      setStateKey(next);
-      setPhase("qr");
-      setOpacity(1);
-    }, 400);
-  }, []);
+  const restartCycleAfterFade = useCallback(() => setOpacity(0), []);
 
-  const handleNationalComplete = useCallback(() => {
-    // National cycles skip Phase 5 — go straight to fade → restart
-    restartCycleAfterFade();
-  }, [restartCycleAfterFade]);
-
-  const handleDotsReady = useCallback(() => {
-    // After a short hold, start Phase 5 on state cycles
-    holdTimerRef.current = setTimeout(() => {
-      setPhase("phase5-slide");
-    }, 800);
-  }, []);
-
-  const handleChecklistComplete = useCallback(() => {
-    // Phase 5 complete → fade out → restart cycle
-    restartCycleAfterFade();
-  }, [restartCycleAfterFade]);
-
-  // Phase 5a: wait one frame so the CSS width transition kicks in, then
-  // advance to 'phase5-checklist' after the 600ms transition completes.
-  useEffect(() => {
-    if (phase === "phase5-slide") {
-      holdTimerRef.current = setTimeout(() => {
-        setPhase("phase5-checklist");
-      }, 680);
-    }
+  // Keep the remaining delay when a visitor pauses during a hold, slide or fade.
+  useLayoutEffect(() => {
+    const step = opacity === 0 ? "fade" : phase;
+    const ms = step === "fade" ? 400 : step === "dots" ? 800 : step === "phase5-slide" ? 680 : 0;
+    if (delay.current.step !== step) delay.current = { step, remaining: ms };
+    if (!ms || paused) return;
+    const start = performance.now();
+    const timer = setTimeout(() => {
+      if (step === "fade") {
+        const next = pickNextState(prevStateRef.current);
+        prevStateRef.current = next;
+        setStateKey(next);
+        setCycleSeed((current) => current + 1);
+        setPhase("qr");
+        setOpacity(1);
+      } else setPhase(step === "dots" ? "phase5-slide" : "phase5-checklist");
+    }, delay.current.remaining);
     return () => {
-      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+      clearTimeout(timer);
+      delay.current.remaining = Math.max(0, delay.current.remaining - (performance.now() - start));
     };
-  }, [phase]);
+  }, [phase, opacity, paused]);
 
-  // Trigger the hold timer for state-cycle dots phase
-  useEffect(() => {
-    if (phase === "dots") {
-      handleDotsReady();
-    }
-    return () => {
-      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-    };
-  }, [phase, handleDotsReady]);
-
-  // Defensive unmount guarantee: clear any pending fade/restart timer on the
-  // ref regardless of which phase we were in. The phase-scoped effects above
-  // already clean up, but those callbacks (handleNationalComplete,
-  // handleChecklistComplete) write to holdTimerRef from outside an effect,
-  // so we keep an explicit unmount-only cleanup here in case the user
-  // navigates away mid-fade.
-  useEffect(() => {
-    return () => {
-      if (holdTimerRef.current) {
-        clearTimeout(holdTimerRef.current);
-        holdTimerRef.current = null;
-      }
-    };
-  }, []);
+  useLayoutEffect(() => {
+    if (!paused) return;
+    const transitions = sequence.current?.getAnimations?.({ subtree: true }) ?? [];
+    transitions.forEach((t) => t.pause());
+    return () => transitions.forEach((t) => t.play());
+  }, [paused]);
 
   return (
-    <div className="eq-sequence" style={{ opacity }} data-phase={phase} data-cycle={cycleSeed}>
-      {/*
+    <PlaybackPaused.Provider value={paused}>
+      <div
+        ref={sequence}
+        className="eq-sequence"
+        style={{ opacity }}
+        data-phase={phase}
+        data-cycle={cycleSeed}
+      >
+        {/*
               Map container. During Phase 5 it shrinks to 50% width on the
               appropriate side, revealing room for the checklist panel.
               CSS transition on `width` creates the "slide" effect — no
               translateX needed, which avoids the percentage-of-self confusion.
             */}
-      <div
-        className="eq-map-slot"
-        style={{
-          [slideDirection === "left" ? "left" : "right"]: 0,
-          width:
-            phase === "phase5-slide" || phase === "phase5-checklist" ? `${MAP_WIDTH_PCT}%` : "100%",
-          transition: "width 0.6s cubic-bezier(0.4, 0, 0.2, 1)",
-        }}
-      >
-        {phase === "qr" && <QRScanPhase onPhaseComplete={handleQRComplete} />}
-        {phase === "morph" && (
-          <StateMorphPhase stateKey={stateKey} onComplete={handleMorphComplete} />
-        )}
-        {(phase === "dots" || phase === "phase5-slide" || phase === "phase5-checklist") && (
-          <AssetDotsPhase stateKey={stateKey} dots={dots} />
-        )}
-        {phase === "national" && (
-          <NationalMapPhase
-            cycleSeed={cycleSeed}
-            nationalSeed={nationalSeed}
-            onComplete={handleNationalComplete}
+        <div
+          className="eq-map-slot"
+          style={{
+            [slideDirection === "left" ? "left" : "right"]: 0,
+            width:
+              phase === "phase5-slide" || phase === "phase5-checklist"
+                ? `${MAP_WIDTH_PCT}%`
+                : "100%",
+            transition: "width 0.6s cubic-bezier(0.4, 0, 0.2, 1)",
+          }}
+        >
+          {phase === "qr" && <QRScanPhase onPhaseComplete={handleQRComplete} />}
+          {phase === "morph" && (
+            <StateMorphPhase stateKey={stateKey} onComplete={handleMorphComplete} />
+          )}
+          {(phase === "dots" || phase === "phase5-slide" || phase === "phase5-checklist") && (
+            <AssetDotsPhase
+              stateKey={stateKey}
+              dots={dots}
+              selected={phase === "dots" ? undefined : chosenIdx}
+            />
+          )}
+          {phase === "national" && (
+            <NationalMapPhase
+              cycleSeed={cycleSeed}
+              nationalSeed={nationalSeed}
+              onComplete={restartCycleAfterFade}
+            />
+          )}
+        </div>
+
+        {/* Phase 5 checklist overlay — full-stage absolute, so the connector
+                line SVG can start at the dot's stage position and end at the panel */}
+        {phase === "phase5-checklist" && (
+          <PMChecklistPhase
+            slideDirection={slideDirection}
+            dotStageX={dotStageX}
+            dotStageY={dotStageY}
+            exportSeed={exportSeed}
+            onComplete={restartCycleAfterFade}
           />
         )}
       </div>
-
-      {/* Phase 5 checklist overlay — full-stage absolute, so the connector
-                line SVG can start at the dot's stage position and end at the panel */}
-      {phase === "phase5-checklist" && (
-        <PMChecklistPhase
-          slideDirection={slideDirection}
-          dotStageX={dotStageX}
-          dotStageY={dotStageY}
-          exportSeed={exportSeed}
-          onComplete={handleChecklistComplete}
-        />
-      )}
-    </div>
+    </PlaybackPaused.Provider>
   );
 }

@@ -1,6 +1,6 @@
-/**
- * Center vertical line in the 100×100 hero stage viewBox.
- * Used as the morph start path and as the Suspense loading placeholder so
- * cold-load chunk waits never flash a state outline (e.g. Texas).
- */
-export const HERO_VERTICAL_LINE = "M 50 0 L 50 100 Z";
+// Both phases use the same centered scan line in their own SVG coordinates.
+export const QR_VIEWBOX = 320;
+export const QR_SIZE = 200;
+export const QR_OFFSET = (QR_VIEWBOX - QR_SIZE) / 2;
+const inset = (100 * QR_OFFSET) / QR_VIEWBOX;
+export const HERO_VERTICAL_LINE = `M 50 ${inset} L 50 ${100 - inset} Z`;

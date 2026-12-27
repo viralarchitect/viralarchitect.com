@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { JetBrains_Mono, Oswald } from "next/font/google";
-import { ConsoleProvider } from "@/components/ConsoleProvider";
 import "./globals.css";
 import { SITE_URL, SITE_TITLE, SITE_DESCRIPTION, indexingPolicy } from "@/lib/seo";
 import { PROFILE, SOCIAL_LINKS } from "@/content/profile";
@@ -51,19 +51,21 @@ export const viewport: Viewport = {
   themeColor: "#0b0c10",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" className={`${fontMono.variable} ${fontDisplay.variable}`}>
-      <body data-grid="on" data-scan="on">
+      <body>
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>
         <script
           type="application/ld+json"
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
@@ -77,7 +79,7 @@ export default function RootLayout({
             }).replace(/</g, "\\u003c"),
           }}
         />
-        <ConsoleProvider>{children}</ConsoleProvider>
+        {children}
       </body>
     </html>
   );

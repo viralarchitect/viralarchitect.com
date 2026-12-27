@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT_PATH = ROOT / "public" / "Viral-Architect-Logo.svg"
+OUT_PATHS = (ROOT / "public" / "Viral-Architect-Logo.svg", ROOT / "app" / "icon.svg", ROOT / "app" / "apple-icon.svg")
 
 VIEWBOX = 1009
 SQUARE = 50
@@ -170,10 +170,11 @@ def build_svg() -> str:
 
 def main() -> None:
     svg = build_svg()
-    OUT_PATH.write_text(svg, encoding="utf-8")
+    for path in OUT_PATHS:
+        path.write_text(svg, encoding="utf-8")
+        print(f"Wrote {path}")
     origin_x, origin_y = pattern_origin()
     bright_count = sum(line.count("X") for line in BRIGHT_PATTERN)
-    print(f"Wrote {OUT_PATH}")
     print(f"  bright VA tiles: {bright_count} ({PATTERN_ROWS}x{PATTERN_COLS} core)")
     print(f"  pitch: {PITCH}px  square: {SQUARE}px  gap: {GAP}px")
     print(f"  center tile: row {CENTER_ROW + 1}, col {CENTER_COL + 1}")

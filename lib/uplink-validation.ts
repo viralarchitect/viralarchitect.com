@@ -1,62 +1,65 @@
-/** Shared Uplink form validation (client + server). */
-
-export const UPLINK_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export const UPLINK_MAX_CALLSIGN = 120;
+export const UPLINK_MAX_EMAIL = 254;
 export const UPLINK_MAX_MESSAGE = 5000;
+export const UPLINK_ACTION = "uplink-submit";
 
 export type UplinkPayload = {
   callsign: string;
   freq: string;
   msg: string;
   turnstileToken: string;
-  _checksum?: string;
 };
 
-export type UplinkFieldError =
-  | "INCOMPLETE"
-  | "FREQ_MALFORMED"
-  | "CALLSIGN_INVALID"
-  | "CALLSIGN_TOO_LONG"
-  | "MESSAGE_TOO_LONG"
-  | "BOT_CHECK_MISSING";
+// A reply address must be one mailbox, never a display name or address list.
+const mailbox =
+  /^[a-z0-9.!#$%&'*+/=?^_{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 
-const UPLINK_CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
-
-export function validateUplinkFields(
-  input: Partial<UplinkPayload>,
-): UplinkFieldError | null {
-  const callsign = String(input.callsign ?? "").trim();
-  const freq = String(input.freq ?? "").trim();
-  const msg = String(input.msg ?? "").trim();
-  const turnstileToken = String(input.turnstileToken ?? "").trim();
-
-  if (!callsign || !freq || !msg) return "INCOMPLETE";
-  if (!UPLINK_EMAIL_RE.test(freq)) return "FREQ_MALFORMED";
-  if (UPLINK_CONTROL_CHAR_RE.test(callsign)) return "CALLSIGN_INVALID";
-  if (callsign.length > UPLINK_MAX_CALLSIGN) return "CALLSIGN_TOO_LONG";
-  if (msg.length > UPLINK_MAX_MESSAGE) return "MESSAGE_TOO_LONG";
-  if (!turnstileToken) return "BOT_CHECK_MISSING";
-  return null;
-}
-
-export function uplinkFieldErrorMessage(code: UplinkFieldError): string {
-  switch (code) {
-    case "INCOMPLETE":
-      return "ERROR :: TRANSMISSION INCOMPLETE — ALL FIELDS REQUIRED";
-    case "FREQ_MALFORMED":
-      return "ERROR :: RETURN FREQ MALFORMED — EXPECTED OPERATOR@DOMAIN.TLD";
-    case "CALLSIGN_INVALID":
-      return "ERROR :: CALLSIGN CONTAINS INVALID CHARACTERS";
-    case "CALLSIGN_TOO_LONG":
-      return "ERROR :: CALLSIGN EXCEEDS MAX LENGTH";
-    case "MESSAGE_TOO_LONG":
-      return "ERROR :: MESSAGE PAYLOAD EXCEEDS MAX LENGTH";
-    case "BOT_CHECK_MISSING":
-      return "ERROR :: BOT CHECK INCOMPLETE — RETRY CHALLENGE";
-    default: {
-      const _exhaustive: never = code;
-      return _exhaustive;
-    }
+export function validateUplinkFields(input: unknown): { value: UplinkPayload } | { error: string } {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { error: "Invalid contact form." };
   }
+  const { callsign, freq, msg, turnstileToken, _checksum } = input as Record<string, unknown>;
+  if (_checksum !== undefined && _checksum !== "") return { error: "Invalid contact form." };
+  if (
+    typeof callsign !== "string" ||
+    !callsign.trim() ||
+    typeof freq !== "string" ||
+    !freq.trim() ||
+    typeof msg !== "string" ||
+    !msg.trim()
+  ) {
+    return { error: "Please fill in your name, email, and message." };
+  }
+  if (callsign.length > UPLINK_MAX_CALLSIGN || msg.length > UPLINK_MAX_MESSAGE) {
+    return { error: "Please shorten your name or message." };
+  }
+  if (/[\u0000-\u001f\u007f]/u.test(callsign)) return { error: "Please check your name." };
+  const address = freq.trim();
+  const local = address.split("@", 1)[0];
+  if (
+    freq.length > UPLINK_MAX_EMAIL ||
+    /[\r\n]/.test(freq) ||
+    !mailbox.test(address) ||
+    local.length > 64 ||
+    local.startsWith(".") ||
+    local.endsWith(".") ||
+    local.includes("..")
+  ) {
+    return { error: "Please enter one valid email address." };
+  }
+  if (
+    typeof turnstileToken !== "string" ||
+    !turnstileToken.trim() ||
+    turnstileToken.length > 2048
+  ) {
+    return { error: "Please complete the spam check or use the email link." };
+  }
+  return {
+    value: {
+      callsign: callsign.trim(),
+      freq: address,
+      msg: msg.trim(),
+      turnstileToken: turnstileToken.trim(),
+    },
+  };
 }

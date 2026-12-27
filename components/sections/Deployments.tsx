@@ -1,4 +1,5 @@
 import { EquipQRModel } from "@/components/equipqr/EquipQRModel";
+import { FEATURE_CARD_SETS } from "@/components/equipqr/featureCardsData";
 import { Panel } from "@/components/Panel";
 import { FEATURED_WORK, PRODUCT_LINKS } from "@/content/profile";
 export function Deployments() {
@@ -19,12 +20,30 @@ export function Deployments() {
             <p className="project-availability">{FEATURED_WORK.availability}</p>
             <p className="project-stack">{FEATURED_WORK.stack}</p>
             <EquipQRModel />
+            <details className="model-features">
+              <summary>Read the demo features</summary>
+              {FEATURE_CARD_SETS.map(({ theme, cards }) => (
+                <div key={theme}>
+                  <h4>{theme}</h4>
+                  <ul>
+                    {cards.map(({ title, description }) => (
+                      <li key={title}>
+                        <strong>{title}</strong> — {description}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </details>
             <div className="project-links">
               <a className="text-link" href={PRODUCT_LINKS.app}>
                 Visit EquipQR ↗
               </a>
               <a className="text-link" href={PRODUCT_LINKS.status}>
                 Public status ↗
+              </a>
+              <a className="text-link" href={PRODUCT_LINKS.releases}>
+                Release notes ↗
               </a>
               <a
                 className="text-link"

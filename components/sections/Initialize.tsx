@@ -7,11 +7,8 @@ export function Initialize() {
   return (
     <section className="section hero-section" id="initialize" aria-label="Initialize — hero">
       <div className="hero-grid">
-        <Panel className="emblem-wrap">
-          <EmblemLogo />
-        </Panel>
         <div className="hero-copy">
-          <p className="hero-tagline">{PROFILE.heroIdentity}</p>
+          <p className="hero-tagline">{PROFILE.name}</p>
           <p className="hero-role">
             {PROFILE.role}
             <span>{PROFILE.specialization}</span>
@@ -23,9 +20,6 @@ export function Initialize() {
           </h1>
           <p className="hero-sub">
             <TypedText text={PROFILE.heroStatement} />
-            <span className="blink-cursor" aria-hidden="true">
-              _
-            </span>
           </p>
           <div className="hero-actions">
             <a className="primary-link" href="#reliability">
@@ -74,6 +68,9 @@ export function Initialize() {
             </a>
           </div>
         </div>
+        <Panel className="emblem-wrap">
+          <EmblemLogo />
+        </Panel>
       </div>
     </section>
   );

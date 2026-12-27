@@ -1,13 +1,10 @@
 export const PROFILE = {
   name: "Nicholas King",
   role: "Systems & Reliability Engineer",
-  heroIdentity: "Nicholas King",
   specialization:
     "Production infrastructure, reliability automation, and regulated enterprise systems.",
   heroStatement:
     "15+ years of production operations and on-call incident response.\nAutomation that removes toil.\nSoftware engineering backed by production ownership.",
-  badge: "VA-2008-NK",
-  careerStartYear: 2008,
   summary:
     "I am a systems engineer with 15+ years in production operations. At Kyndryl, my role is scoped to enterprise Windows infrastructure. Outside of that role, I build and operate EquipQR, a production SaaS product, applying the same reliability practices end to end: service level objectives, incident response, change control, and tested recovery.",
 } as const;
@@ -23,180 +20,6 @@ export const UPLINK = {
   displayEmail: "viral.architect@gmail.com",
   deliverTo: "viral.architect@gmail.com",
 } as const;
-
-export type SpecRow = {
-  k: string;
-  v: string;
-  sub: string;
-};
-
-export const SPEC_ROWS: SpecRow[] = [
-  {
-    k: "UPTIME",
-    v: "SYSTEM ACTIVE SINCE 2008",
-    sub: "",
-  },
-  {
-    k: "MISSION PROFILE",
-    v: "SRE + SYSTEMS ADMIN + DEVELOPER",
-    sub: "15 YRS ENTERPRISE OPS :: HYBRID-CLOUD WINDOWS :: TOIL REDUCTION AT SCALE",
-  },
-  {
-    k: "INFRA & CLOUD",
-    v: "WINDOWS SERVER · ACTIVE DIRECTORY · AZURE ENTRA · VMWARE",
-    sub: "FOREST MGMT (80+ DCs) · DNS · DEEP GPO OPTIMIZATION · HYBRID-CLOUD OPS",
-  },
-  {
-    k: "AUTOMATION & OPS",
-    v: "POWERSHELL · BIGFIX · ANSIBLE · WSUS · SRE",
-    sub: "CUSTOM ANALYSES & DEPLOYMENTS · PATCH ORCHESTRATION · HEALTH CHECK AUTOMATION",
-  },
-  {
-    k: "SOFTWARE DEV",
-    v: "REACT · NODE · TYPESCRIPT · VITE · SUPABASE · POSTGRESQL",
-    sub: "CI/CD VIA GITHUB ACTIONS · MULTI-TENANT SAAS · CSV WORKFLOWS",
-  },
-  {
-    k: "AD FOREST HEALTH",
-    v: "POWERSHELL FLEET SCANNER — 80+ DC FOREST",
-    sub: "REPLICATION · SERVICE HEALTH · TIME DRIFT · SYSVOL INTEGRITY · DAILY REPORT IN 30 MIN",
-  },
-  {
-    k: "SERVER VALIDATION",
-    v: "CUSTOM POWERSHELL ENGINE — REPLACED DEPRECATED JAVA TOOL",
-    sub: "PER-SERVER VALIDATION: 10+ MIN → SECONDS · CSV TEMPLATE-DRIVEN",
-  },
-  {
-    k: "GPO OPTIMIZATION",
-    v: "NATIVE POWERSHELL SUITE — REDUNDANT LINK DETECTION",
-    sub: "OU TREE ANALYSIS · DAILY GPO BACKUP · CROSS-DOMAIN STRING SEARCH",
-  },
-  {
-    k: "BIGFIX FLEET ANALYSIS",
-    v: "CUSTOM ANALYSES — DRIVE METRICS & REGISTRY SCOPING",
-    sub: "DISK UTILIZATION · PATCH COMPLIANCE · ENVIRONMENT-WIDE WORK ITEM TARGETING",
-  },
-  {
-    k: "EDUCATION",
-    v: "B.S. NETWORK TECHNOLOGIES — WESTERN ILLINOIS UNIVERSITY",
-    sub: "INFORMATION SYSTEMS MINOR · DEPARTMENT SCHOLAR · DEPARTMENTAL HONORS",
-  },
-  {
-    k: "CERTIFICATIONS",
-    v: "SRE PRACTITIONER · AZURE FUNDAMENTALS · DESIGN THINKING",
-    sub: "KYNDRYL SRE PRACTITIONER (MAY 2026) · MICROSOFT AZ-900 (DEC 2024) · IBM",
-  },
-  {
-    k: "CURRENT DEPLOYMENT",
-    v: "KYNDRYL — LEAD SYSTEMS ADMINISTRATOR (PUBLIC SECTOR)",
-    sub: "1,200 WINDOWS SERVERS · HIPAA HEALTHCARE & FINANCIAL SERVICES · 24/7 DUTY CYCLE",
-  },
-];
-
-export type DeploymentNode = {
-  id: string;
-  flag: string;
-  name: string;
-  period: string;
-  status: string;
-  statusClass: "online" | "rnd" | "legacy" | "archive";
-  dotClass: "green" | "amber" | "cyan";
-  img: string;
-  imgAlt: string;
-  desc: string;
-  highlights: string[];
-  uptimeOffset: number;
-  command: "ping" | "purge";
-  tele: [number, number, number];
-};
-
-export const DEPLOYMENT_NODES: DeploymentNode[] = [
-  {
-    id: "NODE-01",
-    flag: "FLAGSHIP",
-    name: "EQUIPQR™",
-    period: "COLUMBIA CLOUDWORKS · JUL 2024 – PRESENT",
-    status: "[ONLINE — REVENUE]",
-    statusClass: "online",
-    dotClass: "green",
-    img: "https://placehold.co/800x450/050705/00FF41/png?text=EQUIPQR+::+LIVE+FEED",
-    imgAlt: "EquipQR fleet equipment and work order management platform",
-    desc: "Multi-tenant SaaS for fleet equipment and work order management. MVP shipped in 90 days with React, TypeScript, and Supabase. Active pilots generating revenue.",
-    highlights: [
-      "Secure cross-org data sharing workflows",
-      "CSV import/export for client onboarding",
-      "GitHub Actions CI/CD with migration branching tests",
-    ],
-    uptimeOffset: 10166400,
-    command: "ping",
-    tele: [34, 51, 67],
-  },
-  {
-    id: "NODE-02",
-    flag: "ENTERPRISE",
-    name: "KYNDRYL",
-    period: "PUBLIC SECTOR ACCOUNTS · SEP 2021 – PRESENT",
-    status: "[ONLINE — PRODUCTION]",
-    statusClass: "online",
-    dotClass: "green",
-    img: "https://placehold.co/800x450/050705/00E5FF/png?text=KYNDRYL+::+ENTERPRISE+OPS",
-    imgAlt: "Kyndryl enterprise hybrid-cloud operations",
-    desc: "Lead Systems Administrator for hybrid-cloud environments supporting thousands of Windows Servers across healthcare, financial, and industrial services.",
-    highlights: [
-      "Sole Domain Administrator for major healthcare account (HIPAA-compliant)",
-      "BigFix → Ansible migration",
-      "WSUS Deployment, automated patching via Ansible",
-      "Windows Server Version Upgrades (2003 → 2025)",
-      "AD Forest health monitoring and reporting",
-      "Automated Group Policy backup, optimization, and reporting",
-    ],
-    uptimeOffset: 8200000,
-    command: "ping",
-    tele: [42, 58, 73],
-  },
-  {
-    id: "NODE-03",
-    flag: "LEGACY CORE",
-    name: "IBM",
-    period: "WINDOWS ADMIN & AUTOMATION · JUN 2011 – SEP 2021",
-    status: "[ARCHIVED — STABLE]",
-    statusClass: "legacy",
-    dotClass: "amber",
-    img: "https://placehold.co/800x450/050705/FFB000/png?text=IBM+::+AUTOMATION+CORE",
-    imgAlt: "IBM Windows Server administration and automation",
-    desc: "Windows Server Administrator and Automation Specialist for regulated transportation and aerospace clients. Reduced manual ops by 60%+ through enterprise automation.",
-    highlights: [
-      "Server inventory collection at scale with Windows Batch scripts",
-      "Automated patching with native-only batch scripts accross hundreds of Windows 2003 servers before EOL",
-      "BigFix Analysis / Fixlet developer for fleet metrics and patch compliance",
-      "Offshore team training and mentorship",
-    ],
-    uptimeOffset: 25000000,
-    command: "purge",
-    tele: [28, 44, 55],
-  },
-  {
-    id: "NODE-04",
-    flag: "FOUNDATION",
-    name: "WESTERN ILLINOIS UNIVERSITY",
-    period: "TECHNICAL ASSISTANT · MAR 2008 – MAY 2011",
-    status: "[ARCHIVE — ROOT]",
-    statusClass: "archive",
-    dotClass: "cyan",
-    img: "https://placehold.co/800x450/050705/00E5FF/png?text=WIU+::+FOUNDATION+LAYER",
-    imgAlt: "Western Illinois University technical foundation",
-    desc: "B.S. Network Technologies, Deskside support, hardware diagnostics, and repair for computer labs and enterprise equipment.",
-    highlights: [
-      "Enterprise hardware diagnostics & repair",
-      "Computer lab infrastructure support",
-      "B.S. Network Technologies — Department Scholar",
-      "Minor in Information Systems",
-    ],
-    uptimeOffset: 35000000,
-    command: "purge",
-    tele: [18, 32, 41],
-  },
-];
 
 export const FEATURED_WORK = {
   name: "EquipQR™",
@@ -221,7 +44,7 @@ export const FEATURED_WORK = {
     {
       title: "AI-assisted, engineered with guardrails",
       description:
-        "Development is AI-assisted. Every change passes unit tests (Vitest), end-to-end tests (Playwright), automated pull request review, and a preview deployment before reaching production. A public changelog and releases page record what shipped and when.",
+        "Development is AI-assisted. Every change passes unit tests (Vitest), end-to-end tests (Playwright), automated pull request review, and a preview deployment before reaching production. The public releases page records what shipped and when.",
     },
   ],
 } as const;
@@ -231,7 +54,8 @@ export const SKILL_GROUPS = [
   { title: "Development", tools: "React · TypeScript · Node.js · PostgreSQL" },
   {
     title: "Reliability",
-    tools: "SLOs & SLIs · Error budgets · Incident response · Blameless postmortems · Change management",
+    tools:
+      "SLOs & SLIs · Error budgets · Incident response · Blameless postmortems · Change management",
   },
 ] as const;
 export const EXPERIENCE = [
@@ -452,5 +276,6 @@ export const EXPERIENCE = [
 export const PRODUCT_LINKS = {
   app: "https://equipqr.app",
   status: "https://status.equipqr.app",
+  releases: "https://equipqr.app/releases",
   github: "https://github.com/Columbia-Cloudworks-LLC",
 } as const;

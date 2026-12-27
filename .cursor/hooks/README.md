@@ -4,18 +4,18 @@ Project hooks gate agent file edits with lint and format checks before the agent
 
 ## Hooks
 
-| Hook | Script | Behavior |
-|------|--------|----------|
+| Hook            | Script                 | Behavior                                                                                                                                                                    |
+| --------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `afterFileEdit` | `lint-edited-file.mjs` | Runs the appropriate checks for the edited file type (see below). Returns `continue: false` until all checks pass. Invalid or missing hook input also blocks (fail-closed). |
 
 ## Checks by file type
 
-| Extensions | Tools |
-|------------|-------|
+| Extensions                                   | Tools                                              |
+| -------------------------------------------- | -------------------------------------------------- |
 | `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs` | ESLint (`--max-warnings 0`) + Prettier (`--check`) |
-| `.css` | Stylelint + Prettier |
-| `.md` | markdownlint-cli2 + Prettier |
-| `.json`, `.yaml`, `.yml`, `.html` | Prettier |
+| `.css`                                       | Stylelint + Prettier                               |
+| `.md`                                        | markdownlint-cli2 + Prettier                       |
+| `.json`, `.yaml`, `.yml`, `.html`            | Prettier                                           |
 
 Skipped paths and files: `node_modules/`, `.next/`, `out/`, `build/`, `.git/`, `package-lock.json`, env/op.env files, and binary assets (images, fonts, SVG, etc.).
 

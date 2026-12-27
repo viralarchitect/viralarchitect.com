@@ -18,7 +18,7 @@ export interface FeatureCard {
 }
 
 export interface FeatureCardSet {
-  /** Theme label — not displayed, but useful for documentation. */
+  /** Group heading in the text alternative. */
   theme: string;
   cards: [FeatureCard, FeatureCard, FeatureCard];
 }
@@ -26,7 +26,7 @@ export interface FeatureCardSet {
 /**
  * Feature card sets for the every-3rd-cycle national map view.
  * Three thematic sets of three cards each — nine distinct features total.
- * The orchestrator picks one set per national cycle (cycleSeed % 3) so the
+ * The orchestrator picks one set per national cycle (nationalSeed % 3) so the
  * viewer sees set A then B then C in rotation.
  */
 export const FEATURE_CARD_SETS: FeatureCardSet[] = [
