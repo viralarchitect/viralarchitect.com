@@ -90,7 +90,7 @@ if ($Target -eq 'local') {
     $path = Join-Path $root '.env.local'
     $lines = if (Test-Path -LiteralPath $path) { Get-Content -LiteralPath $path }
     $keep = @(foreach ($line in $lines) {
-        if ($line -match '^\s*(?:export\s+)?(\w+)\s*=' -and $values.Contains($Matches[1])) { continue }
+        if ($line -match '^\s*(?:export\s+)?(\w+)\s*=' -and ($values.Contains($Matches[1]) -or $Matches[1] -eq 'UPLINK_CONFIG')) { continue }
         $line
     })
     $new = foreach ($key in $values.Keys) { '{0}="{1}"' -f $key, $values[$key] }

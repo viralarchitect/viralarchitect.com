@@ -166,7 +166,7 @@ export const ALL_STATE_CODES: StateCode[] = [
 ];
 
 /**
- * All 50 state paths in one shared 100×100 viewBox, sourced from public/images/maps/us.svg.
+ * All 50 state paths in one shared 1000×589 viewBox, sourced from public/images/maps/us.svg.
  * States render at their correct relative sizes and positions.
  * Use for the every-3rd-cycle national map view.
  */

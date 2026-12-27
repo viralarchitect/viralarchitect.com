@@ -10,7 +10,7 @@ Set `CLOUDFLARE_ACCOUNT_ID` in your shell. In the **ViralArchitect.com Agents** 
 | preview            | gmail-app-password-preview     | One stable preview hostname                       |
 | production         | gmail-app-password             | `viralarchitect.com` and `www.viralarchitect.com` |
 
-Run `pwsh -File scripts/setup-uplink.ps1` to update Uplink keys in the local environment. For Vercel, first link this checkout to the viral-architect project. Each Vercel invocation writes a single server-only `UPLINK_CONFIG` JSON value in the selected environment. It takes precedence over the original individual variables so a deployment always reads matching credentials. Remove legacy variables only after verifying the new deployment.
+Run `pwsh -File scripts/setup-uplink.ps1` to update Uplink keys in the local environment. The script removes any prior single-line `UPLINK_CONFIG` from `.env.local` to avoid overriding the local keys. Unset any inherited `UPLINK_CONFIG` before local development. For Vercel, first link this checkout to the viral-architect project. Each Vercel invocation writes a single server-only `UPLINK_CONFIG` JSON value in the selected environment. It takes precedence over the original individual variables so a deployment always reads matching credentials. Remove legacy variables only after verifying the new deployment.
 
 ```powershell
 pwsh -File scripts/setup-uplink.ps1 -Target preview -PreviewHostname your-preview.example.com

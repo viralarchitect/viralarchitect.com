@@ -1,11 +1,36 @@
 import { verifyCrawlFiles, verifyRobots } from "./verify-robots.mjs";
 import assert from "node:assert/strict";
 
-const base = process.argv[2] || "http://127.0.0.1:3001";
-const production = process.argv[3] !== "preview";
+const base = process.argv[2] || "http://127.0.0.1:3000";
+const mode =
+  process.argv[3] ??
+  (["viralarchitect.com", "www.viralarchitect.com"].includes(new URL(base).hostname) ||
+  process.env.VERCEL_ENV === "production"
+    ? "production"
+    : "preview");
+assert.ok(mode === "production" || mode === "preview", "Choose production or preview");
+const production = mode === "production";
 const response = await fetch(base);
 assert.equal(response.status, 200);
 const html = await response.text();
+const scriptPolicy = response.headers
+  .get("content-security-policy")
+  ?.split(";")
+  .find((item) => item.trim().startsWith("script-src"));
+const nonce = scriptPolicy?.match(/'nonce-([^']+)'/)?.[1];
+assert.ok(
+  nonce && !scriptPolicy.includes("'unsafe-inline'"),
+  "Expected a nonce-based script policy",
+);
+const inlineScripts = [...html.matchAll(/<script\b([^>]*)>/gi)].filter(
+  ([, attrs]) => !attrs.includes("src="),
+);
+assert.ok(
+  inlineScripts.length &&
+    inlineScripts.every(([, attrs]) => attrs.includes('nonce="' + nonce + '"')),
+  "Inline scripts must use the response nonce",
+);
+
 assert.match(html, /Nicholas King \| Systems &amp; Reliability Engineer/);
 assert.match(html, /<link rel="canonical" href="https:\/\/www\.viralarchitect\.com\/?"/);
 verifyRobots(html, response.headers, production);

@@ -48,6 +48,8 @@ test("locks a single submission, retains a failed draft and resets only on succe
   await screen.findByText(/duplicate/);
   expect(draft.readOnly).toBe(false);
   expect(draft.value).toBe("Hello");
+  fireEvent.input(draft, { target: { value: "Edited" } });
+  fireEvent.input(draft, { target: { value: "Hello" } });
   fireEvent.submit(draft.form!);
   expect(request).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByText("Allow resend"));
@@ -55,4 +57,20 @@ test("locks a single submission, retains a failed draft and resets only on succe
   fireEvent.click(screen.getByRole("button", { name: /Send message/ }));
   await screen.findByText(/Message sent/);
   expect(draft.value).toBe("");
+});
+
+test("a fresh widget token cannot dismiss a server outage", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({}, { status: 503 })));
+  render(<Uplink siteKey="test" />);
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Sam" } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sam@example.com" } });
+  fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hello" } });
+  fireEvent.click(screen.getByText("Verify"));
+  fireEvent.click(screen.getByRole("button", { name: /Send message/ }));
+  await screen.findByText(/verification service is unavailable/);
+  expect(screen.queryByText("Verify")).toBeNull();
+  expect(screen.queryByText(/Send message/)).toBeNull();
+  fireEvent.click(screen.getByText("Try again"));
+  expect(screen.getByText("Verify")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe("Hello");
 });

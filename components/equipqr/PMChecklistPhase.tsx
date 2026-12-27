@@ -33,7 +33,7 @@ const PANEL_GAP = 1; // % of stage between map edge and checklist box
  * Layout:
  *   - Full-stage SVG carries the connector line that originates exactly at
  *     the chosen dot's stage-level position (dotStageX%, dotStageY%).
- *   - Checklist panel is ALWAYS vertically centered in its half of the stage
+ *   - Checklist panel is centered beside the map or below it on narrow stages
  *     so the button is always in view regardless of the dot's Y position.
  *   - Export button is always rendered; it becomes fully opaque only after
  *     the last checklist item is checked.
@@ -133,7 +133,7 @@ export default function PMChecklistPhase({
         />
       </svg>
 
-      {/* Checklist panel — always vertically centered so the button is always visible */}
+      {/* The narrow layout stacks this below the selected equipment. */}
       <div
         className="eq-checklist-slot"
         style={{

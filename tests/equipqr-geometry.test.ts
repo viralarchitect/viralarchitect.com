@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
 import { ALL_STATE_CODES } from "@/components/equipqr/stateVectors";
-import { statePath, computeDotPositionsInState } from "@/components/equipqr/dotPositions";
+import {
+  statePath,
+  computeDotPositionsInState,
+  nationalPositions,
+} from "@/components/equipqr/dotPositions";
 import { HERO_VERTICAL_LINE } from "@/components/equipqr/heroGeometry";
 
 test("all state outlines are centered with room for pulsing equipment", () => {
@@ -26,4 +30,16 @@ test("all state outlines are centered with room for pulsing equipment", () => {
 });
 test("impossible spacing yields fewer markers instead of stacked fallback icons", () => {
   expect(computeDotPositionsInState("TN", 3, 7, 200)).toHaveLength(1);
+});
+
+test("national markers reach all states and multi-part close-ups keep separate land masses", () => {
+  const visited = new Set<string>();
+  for (let i = 0; i < 5; i++) {
+    const dots = nationalPositions(i, i * 3 + 2);
+    expect(dots).toHaveLength(30);
+    for (const dot of dots) visited.add(dot.state);
+  }
+  expect(visited).toEqual(new Set(ALL_STATE_CODES));
+  expect(statePath("HI").match(/M/g)!.length).toBeGreaterThan(5);
+  expect(statePath("MI").match(/M/g)!.length).toBeGreaterThan(1);
 });

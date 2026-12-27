@@ -12,7 +12,7 @@ import {
 } from "@/lib/uplink-validation";
 
 type Status = {
-  kind: "idle" | "sending" | "sent" | "error" | "challenge" | "uncertain";
+  kind: "idle" | "sending" | "sent" | "error" | "challenge" | "unavailable" | "uncertain";
   message: string;
 };
 const idle: Status = { kind: "idle", message: "" };
@@ -31,10 +31,10 @@ function ContactForm({ siteKey }: { siteKey: string }) {
   const sending = status.kind === "sending";
 
   useEffect(() => {
-    if (token !== "") return;
+    if (token !== "" || status.kind === "unavailable") return;
     const timer = setTimeout(() => setToken(null), 30000);
     return () => clearTimeout(timer);
-  }, [token, attempt]);
+  }, [token, attempt, status.kind]);
 
   function retry() {
     setToken("");
@@ -43,7 +43,7 @@ function ContactForm({ siteKey }: { siteKey: string }) {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current || status.kind === "uncertain") return;
+    if (busy.current || status.kind === "uncertain" || status.kind === "unavailable") return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const result = validateUplinkFields({ ...Object.fromEntries(data), turnstileToken: token });
@@ -66,11 +66,11 @@ function ContactForm({ siteKey }: { siteKey: string }) {
         setStatus({ kind: "sent", message: "Message sent. Thanks for getting in touch." });
       } else if (response.status === 403 || response.status === 503) {
         setStatus({
-          kind: "challenge",
+          kind: response.status === 403 ? "challenge" : "unavailable",
           message:
             response.status === 403
               ? "Please complete the new spam check, then try again."
-              : "We couldn’t verify the last attempt. Retry or email me directly.",
+              : "The verification service is unavailable. Please email me directly or try again later.",
         });
       } else if (response.status >= 400 && response.status < 500) {
         setStatus({
@@ -84,6 +84,7 @@ function ContactForm({ siteKey }: { siteKey: string }) {
       setStatus(uncertain);
     } finally {
       busy.current = false;
+      // Each token is single-use, even when submission fails.
       retry();
     }
   }
@@ -95,7 +96,7 @@ function ContactForm({ siteKey }: { siteKey: string }) {
       action="/api/uplink"
       onSubmit={onSubmit}
       onInput={() => {
-        if (!sending && status.kind !== "idle") setStatus(idle);
+        if (status.kind === "error" || status.kind === "sent") setStatus(idle);
       }}
     >
       <input
@@ -139,9 +140,23 @@ function ContactForm({ siteKey }: { siteKey: string }) {
           required
         />
       </div>
-      <TurnstileWidget siteKey={siteKey} key={attempt} onChange={setToken} />
+      {status.kind !== "unavailable" && (
+        <TurnstileWidget siteKey={siteKey} key={attempt} onChange={setToken} />
+      )}
       <div className="uplink-actions">
-        {status.kind === "uncertain" ? (
+        {status.kind === "unavailable" ? (
+          <button
+            key="restore"
+            className="execute-btn"
+            type="button"
+            onClick={() => {
+              retry();
+              setStatus(idle);
+            }}
+          >
+            Try again
+          </button>
+        ) : status.kind === "uncertain" ? (
           <button
             key="allow-resend"
             className="execute-btn"

@@ -1,4 +1,5 @@
 .equipqr-model {
+  container: demo / inline-size;
   margin: 28px 0;
   border: 1px solid rgba(var(--accent-rgb), 0.25);
   background: #0b0c10;
@@ -252,7 +253,23 @@
   width: 10px;
   height: 10px;
 }
+/* On a narrow screen, stack the selected equipment above the checklist. */
+@container demo (max-width: 328px) {
+  .equipqr-stage {
+    min-height: 368px;
+  }
+}
 @container (max-width: 328px) {
+  .eq-sequence:is([data-phase="phase5-slide"], [data-phase="phase5-checklist"]) .eq-map-slot {
+    left: 50% !important;
+    right: auto !important;
+    width: 132px !important;
+    height: 132px;
+    transform: translateX(-50%);
+  }
+  .eq-connector {
+    display: none;
+  }
   .eq-national .eq-full-width {
     height: 48%;
     aspect-ratio: auto;
@@ -261,6 +278,7 @@
     padding: 0 4px 4px;
   }
   .eq-checklist-slot {
+    top: 132px !important;
     left: 4% !important;
     right: 4% !important;
   }

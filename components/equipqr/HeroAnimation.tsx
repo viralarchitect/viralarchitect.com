@@ -167,7 +167,11 @@ export default function HeroAnimation({
             <StateMorphPhase stateKey={stateKey} onComplete={handleMorphComplete} />
           )}
           {(phase === "dots" || phase === "phase5-slide" || phase === "phase5-checklist") && (
-            <AssetDotsPhase stateKey={stateKey} dots={dots} />
+            <AssetDotsPhase
+              stateKey={stateKey}
+              dots={dots}
+              selected={phase === "dots" ? undefined : chosenIdx}
+            />
           )}
           {phase === "national" && (
             <NationalMapPhase

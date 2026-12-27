@@ -112,3 +112,15 @@ test("a deployment uses the complete bundle or fails closed without mixing crede
   expect((await post()).status).toBe(503);
   expect(verify).toHaveBeenCalledTimes(1);
 });
+
+test("preview accepts only its configured stable hostname", async () => {
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("TURNSTILE_PREVIEW_HOSTNAME", "preview.example.com");
+  vi.stubEnv("VERCEL_URL", "deployment.example.com");
+  for (const hostname of ["deployment.example.com", "www.viralarchitect.com", "localhost"]) {
+    verify.mockResolvedValueOnce(Response.json({ ...verified, hostname }));
+    expect((await post()).status).toBe(403);
+  }
+  verify.mockResolvedValueOnce(Response.json({ ...verified, hostname: "preview.example.com" }));
+  expect((await post()).status).toBe(200);
+});

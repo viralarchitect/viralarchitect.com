@@ -12,6 +12,7 @@ interface AssetDotsPhaseProps {
    *  so positions are guaranteed inside the state polygon and the parent's
    *  chosen-dot pick lines up with a visible dot. */
   dots: DotPosition[];
+  selected?: number;
 }
 
 const VIEWBOX = 100;
@@ -33,7 +34,7 @@ function iconForDot(stateKey: StateCode, dotId: number): string {
   ];
 }
 
-export default function AssetDotsPhase({ stateKey, dots }: AssetDotsPhaseProps) {
+export default function AssetDotsPhase({ stateKey, dots, selected }: AssetDotsPhaseProps) {
   const containerRef = useRef<SVGSVGElement>(null);
 
   usePhaseTimeline(
@@ -90,6 +91,17 @@ export default function AssetDotsPhase({ stateKey, dots }: AssetDotsPhaseProps) 
         opacity={0.6}
       />
 
+      {selected !== undefined && dots[selected] && (
+        <circle
+          className="eq-selected"
+          cx={dots[selected].cx}
+          cy={dots[selected].cy}
+          r="6.5"
+          stroke="var(--accent)"
+          fill="none"
+          strokeWidth="1"
+        />
+      )}
       {/* Equipment icons — painted after the outline so they sit on top of it. */}
       <g>
         {dots.map((dot) => (

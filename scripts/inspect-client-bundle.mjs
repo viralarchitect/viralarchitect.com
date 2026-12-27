@@ -2,7 +2,8 @@ import { readFile, readdir } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 
-const base = process.argv[2] || "http://127.0.0.1:3003";
+const base =
+  process.argv.slice(2).find((argument) => !argument.startsWith("--")) || "http://127.0.0.1:3000";
 const page = await fetch(base);
 assert.equal(page.status, 200);
 assert.match(page.headers.get("content-type") ?? "", /text\/html/);
@@ -34,17 +35,18 @@ for (const path of paths) {
 console.log(JSON.stringify({ base, initialScripts: paths.length, rawBytes: raw, gzipBytes: gzip }));
 if (process.argv.includes("--local-chunks")) {
   const files = (await readdir(".next/static/chunks")).filter((f) => f.endsWith(".js"));
-  const initial = new Set(paths.map((p) => p.split("/").pop()));
+  const initial = new Set(paths.map((p) => new URL(p, base).pathname.split("/").pop()));
+  const remaining = files.filter((f) => !initial.has(f));
   let lazyRaw = 0,
     lazyGzip = 0;
-  for (const file of files.filter((f) => !initial.has(f))) {
+  for (const file of remaining) {
     const buffer = await readFile(".next/static/chunks/" + file);
     lazyRaw += buffer.length;
     lazyGzip += gzipSync(buffer).length;
   }
   console.log(
     JSON.stringify({
-      nonInitialChunks: files.length - initial.size,
+      nonInitialChunks: remaining.length,
       rawBytes: lazyRaw,
       gzipBytes: lazyGzip,
     }),

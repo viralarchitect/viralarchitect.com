@@ -1,4 +1,5 @@
-import { STATE_VECTORS } from "./stateVectors";
+import { MorphSVGPlugin } from "gsap/MorphSVGPlugin";
+import { STATE_VECTORS, STATES_RELATIVE, ALL_STATE_CODES } from "./stateVectors";
 import type { StateCode } from "./stateVectors";
 
 const VIEWBOX = 100;
@@ -6,7 +7,15 @@ const VIEWBOX = 100;
 // Keep a 6-unit inset for a 9-unit icon at its 1.3× pulse. The outline,
 // sample points and connector must all be in the same square coordinates.
 export function statePath(code: StateCode): string {
-  const path = STATE_VECTORS[code];
+  // Preserve separate islands and both peninsulas in the state close-up.
+  const path =
+    code === "HI" || code === "MI"
+      ? nationalRings(code)
+          .map(
+            (ring) => "M" + ring.map(([x, y]) => x.toFixed(4) + "," + y.toFixed(4)).join("L") + "Z",
+          )
+          .join("")
+      : STATE_VECTORS[code];
   const points = parsePolygon(path);
   const xs = points.map(([x]) => x);
   const ys = points.map(([, y]) => y);
@@ -140,4 +149,40 @@ export function chosenDotIndex(
   if (dots.length === 0) return 0;
   const seed = strToSeed(stateKey + "_pick") + cycleSeed * 13;
   return ((seed % dots.length) + dots.length) % dots.length;
+}
+
+// The national SVG uses relative straight lines. GSAP resolves these into
+// six-value cubic segments. Only the endpoints are needed for sampling.
+function nationalRings(code: StateCode) {
+  return MorphSVGPlugin.stringToRawPath(STATES_RELATIVE[code]).map((segment) => {
+    const vertices: [number, number][] = [];
+    for (let i = 0; i < segment.length; i += 6) vertices.push([segment[i], segment[i + 1]]);
+    return vertices;
+  });
+}
+
+// Rotate through the full set of states, then place one marker on land in each.
+export function nationalPositions(nationalSeed: number, cycleSeed: number) {
+  const rng = seededRng(strToSeed("national_map_dots") + cycleSeed * 31);
+  const dots: (DotPosition & { state: StateCode })[] = [];
+  for (let i = 0; i < ALL_STATE_CODES.length && dots.length < 30; i++) {
+    const state = ALL_STATE_CODES[(nationalSeed * 30 + i) % ALL_STATE_CODES.length];
+    const rings = nationalRings(state);
+    const points = rings.flat();
+    const xs = points.map((p) => p[0]),
+      ys = points.map((p) => p[1]);
+    const left = Math.min(...xs),
+      top = Math.min(...ys);
+    const width = Math.max(...xs) - left,
+      height = Math.max(...ys) - top;
+    for (let attempt = 0; attempt < 400; attempt++) {
+      const cx = left + rng() * width,
+        cy = top + rng() * height;
+      if (rings.some((ring) => pointInPolygon([cx, cy], ring))) {
+        dots.push({ id: dots.length, cx, cy, state });
+        break;
+      }
+    }
+  }
+  return dots;
 }

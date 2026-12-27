@@ -2,16 +2,13 @@ import { useRef, useMemo, useState } from "react";
 
 import { usePhaseTimeline } from "./gsap";
 import { STATES_RELATIVE, ALL_STATE_CODES } from "./stateVectors";
-import { seededRng, strToSeed } from "./dotPositions";
+import { nationalPositions } from "./dotPositions";
 import { FEATURE_CARD_SETS } from "./featureCardsData";
 
 interface NationalMapPhaseProps {
   /** Mixed into the dot-position RNG so dots vary per loop iteration. */
   cycleSeed: number;
-  /** Counts national cycles only (0, 1, 2, 3, ...) — used to rotate the
-   *  feature-card set so consecutive national visits show different sets.
-   *  Distinct from cycleSeed because national cycles only fire every 3rd loop,
-   *  meaning cycleSeed is always 0/3/6/9… and `cycleSeed % 3` always picks set 0. */
+  /** Zero-based count of national visits, independent of the full sequence. */
   nationalSeed: number;
   onComplete: () => void;
 }
@@ -19,7 +16,6 @@ interface NationalMapPhaseProps {
 // us.svg coordinate space.
 const SVG_WIDTH = 1000;
 const SVG_HEIGHT = 589;
-const NATIONAL_DOT_COUNT = 30;
 // Show each of the three feature cards separately so the copy fits on phones.
 const FEATURE_SECONDS = 4.5;
 
@@ -40,14 +36,10 @@ export default function NationalMapPhase({
     [nationalSeed],
   );
 
-  const nationalDots = useMemo(() => {
-    const rng = seededRng(strToSeed("national_map_dots") + cycleSeed * 31);
-    return Array.from({ length: NATIONAL_DOT_COUNT }, (_, i) => ({
-      id: i,
-      cx: 90 + rng() * 820,
-      cy: 30 + rng() * 470,
-    }));
-  }, [cycleSeed]);
+  const nationalDots = useMemo(
+    () => nationalPositions(nationalSeed, cycleSeed),
+    [nationalSeed, cycleSeed],
+  );
 
   // Intro animation
   usePhaseTimeline(
@@ -140,14 +132,6 @@ export default function NationalMapPhase({
           height="100%"
           aria-hidden="true"
         >
-          <defs>
-            <clipPath id="us-territory-clip">
-              {ALL_STATE_CODES.map((code) => (
-                <path key={`clip-${code}`} d={STATES_RELATIVE[code]} />
-              ))}
-            </clipPath>
-          </defs>
-
           {ALL_STATE_CODES.map((code) => (
             <path
               key={`fill-${code}`}
@@ -170,11 +154,12 @@ export default function NationalMapPhase({
             />
           ))}
 
-          <g clipPath="url(#us-territory-clip)">
+          <g>
             {nationalDots.map((dot) => (
               <circle
                 key={dot.id}
                 className="national-dot"
+                data-state={dot.state}
                 cx={dot.cx}
                 cy={dot.cy}
                 r={2}

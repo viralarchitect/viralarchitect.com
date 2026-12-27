@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { EQUIPMENT_ICONS } from "../components/equipqr/equipment.ts";
-const base = process.argv[2] || "http://127.0.0.1:3003";
+const base = process.argv[2] || "http://127.0.0.1:3000";
 const page = await fetch(base);
 assert.equal(page.status, 200);
 const html = await page.text();

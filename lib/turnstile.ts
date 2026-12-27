@@ -35,11 +35,7 @@ export async function verifyTurnstileToken(
       process.env.VERCEL_ENV === "production"
         ? ["viralarchitect.com", "www.viralarchitect.com"]
         : process.env.VERCEL_ENV === "preview"
-          ? [
-              process.env.VERCEL_URL,
-              process.env.VERCEL_BRANCH_URL,
-              config.TURNSTILE_PREVIEW_HOSTNAME,
-            ]
+          ? [config.TURNSTILE_PREVIEW_HOSTNAME]
           : ["localhost", "127.0.0.1"];
     if (data.action !== UPLINK_ACTION || !data.hostname || !hosts.includes(data.hostname)) {
       return "rejected";

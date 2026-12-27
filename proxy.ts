@@ -12,4 +12,8 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/"] };
+export const config = {
+  matcher: [
+    "/((?!api/|_next/|opengraph-image$|robots\\.txt$|sitemap\\.xml$|.*\\.(?:svg|jpg|ico)$).*)",
+  ],
+};
