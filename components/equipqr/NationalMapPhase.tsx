@@ -106,7 +106,7 @@ export default function NationalMapPhase({
         tl.from(
           circles,
           {
-            r: 0,
+            attr: { r: 0 },
             opacity: 0,
             stagger: 0.05,
             duration: 0.35,
