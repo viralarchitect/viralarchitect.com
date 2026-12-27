@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { JetBrains_Mono, Oswald } from "next/font/google";
 import "./globals.css";
+import { PageSpeed } from "@/components/PageSpeed";
 import { SITE_URL, SITE_TITLE, SITE_DESCRIPTION, indexingPolicy } from "@/lib/seo";
 import { PROFILE, SOCIAL_LINKS } from "@/content/profile";
 
@@ -80,6 +81,7 @@ export default async function RootLayout({
           }}
         />
         {children}
+        {process.env.VERCEL_ENV === "production" && <PageSpeed />}
       </body>
     </html>
   );
